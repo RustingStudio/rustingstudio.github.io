@@ -158,6 +158,8 @@ body { margin: 0; background: var(--surface-100); color: var(--ink); font-family
 @media (max-width: 960px) {
   .gr-panel { min-height: 0; }
   .gr-panel .gr-scene { height: 320px; }
+  .gr-panel#rpu .gr-panel-shade { background: none; }
+  .gr-panel#rpu .gr-panel-inner { padding-top: 328px; }
   .gr-panel-inner, .gr-panel.is-right .gr-panel-inner { grid-template-columns: minmax(0, 1fr); padding-top: 300px; padding-bottom: var(--space-12); }
   .gr-panel.is-right .gr-panel-copy, .gr-panel.is-right .gr-panel-code { grid-column: 1; grid-row: auto; }
   .gr-panel-shade, .gr-panel.is-right .gr-panel-shade { background: linear-gradient(180deg, transparent 160px, var(--surface-000) 320px); }

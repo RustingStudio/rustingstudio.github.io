@@ -1,9 +1,11 @@
 /* Dependency-free 3D on a 2D canvas: perspective projection, painter's sort,
-   additive glow. Faithful port of the scenes in design-system/components/bundle.js.
+   additive glow. Based on the studio design system.
    Colours come from CSS custom properties (--accent, --scene-hot, --ink,
    --surface-000), so a data-theme on any ancestor reskins the scene. */
 
-import { startBlackHole } from './blackhole';
+import { N, K, rpuState } from './rpu';
+import { animate } from './animation';
+import { createBlackHole } from './blackhole';
 
 export type SceneKind = 'forge' | 'engine' | 'brain' | 'shader' | 'strata' | 'rpu';
 export interface SceneOptions { still?: boolean; density?: number; focusX?: number; focusY?: number; fill?: number; seed?: number; interactive?: boolean }
@@ -58,11 +60,11 @@ function makeForge(): Draw {
   const r = rng(7), sparks: { a: number; rad: number; y: number; sp: number; s: number; tw: number }[] = [];
   for (let i = 0; i < 70; i++) sparks.push({ a: r() * 6.283, rad: 150 + r() * 120, y: (r() - 0.5) * 220, sp: 0.08 + r() * 0.22, s: 0.6 + r() * 1.6, tw: r() * 6 });
   return (ctx, t, W, H, col, par, opt) => {
-    const narrow = W < 760;
+    const narrow = W <= 960;
     const cxp = narrow ? W * 0.5 : W * (opt.focusX || 0.7), cyp = H * (narrow ? 0.3 : (opt.focusY || 0.46));
     const scale = Math.min(H * (opt.fill || 0.0026), W * (narrow ? 0.0026 : 0.0019));
     const cam = 900, f = 900;
-    const yaw = Math.sin(t * 0.35) * 0.5 + par.x * 0.5 - 0.18, pitch = Math.sin(t * 0.27) * 0.1 + par.y * 0.25 - 0.08, roll = Math.sin(t * 0.21) * 0.03;
+    const yaw = Math.sin(t * 0.62) * 0.41 + par.x * 0.5 - 0.18, pitch = Math.sin(t * 0.27) * 0.1 + par.y * 0.25 - 0.08, roll = Math.sin(t * 0.21) * 0.03;
     const bob = Math.sin(t * 0.8) * 6;
     const P = (v: Vec): [number, number, number, Vec] => { const q = rot(v, yaw, pitch, roll); const z = q[2] * scale + cam; return [cxp + q[0] * scale * f / z, cyp - (q[1] + bob) * scale * f / z, z, q]; };
 
@@ -134,9 +136,13 @@ function makeForge(): Draw {
     // front face with a subtle sheen
     ctx.save();
     path(frontR, [frontHole]);
-    ctx.fillStyle = rgba(col.accent, 1); ctx.fill('evenodd');
+    const copper = ctx.createLinearGradient(0, c0[1] - 120 * scale, 0, c0[1] + 120 * scale);
+    copper.addColorStop(0, rgba(mix(col.accent, col.hot, .32), 1));
+    copper.addColorStop(.52, rgba(col.accent, 1));
+    copper.addColorStop(1, rgba(mix(col.accent, col.deep, .52), 1));
+    ctx.fillStyle = copper; ctx.fill('evenodd');
     ctx.clip('evenodd');
-    const sx = c0[0] + Math.sin(t * 0.5) * 220 * scale;
+    const sx = c0[0] + Math.sin(t * 0.85) * 220 * scale;
     const sh = ctx.createLinearGradient(sx - 120 * scale, 0, sx + 120 * scale, H);
     sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.5, 'rgba(255,255,255,0.14)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H);
@@ -163,39 +169,54 @@ function makeEngine(opt: SceneOptions): Draw {
   const CE = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
   const OCT = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   const OE = [[0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 3], [1, 4], [1, 5], [2, 4], [2, 5], [3, 4], [3, 5]];
-  const r = rng(11), N = Math.round((opt.density || 1) * 130), cubes: { x: number; y: number; z: number; s: number; v: number; ax: number; ay: number; w: number }[] = [];
+  const r = rng(11), N = Math.round((opt.density || 1) * 92), cubes: { x: number; y: number; z: number; s: number; v: number; ax: number; ay: number; w: number }[] = [];
   for (let k = 0; k < N; k++) cubes.push({ x: (r() - 0.5) * 1000, y: r() * 700, z: -150 + r() * 650, s: 5 + r() * 9, v: 30 + r() * 60, ax: r() * 6, ay: r() * 6, w: (r() - 0.5) * 2 });
   return (ctx, t, W, H, col, par, opt) => {
-    const narrow = W < 760;
-    const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)), cyp = H * 0.48;
-    const sc = Math.min(W, H) / 700, cam = 1000, f = 900;
-    const yaw = t * 0.12 + par.x * 0.4, pitch = -0.32 + par.y * 0.2;
+    const narrow = W <= 960;
+    const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)), cyp = H * (narrow || opt.interactive === false ? .43 : .31);
+    const sc = Math.min(W, H) / (narrow ? 700 : 865), cam = 1000, f = 900;
+    const yaw = t * 0.19 + par.x * 0.4, pitch = -0.32 + par.y * 0.2;
     const P = (v: Vec) => { const q = rot(v, yaw, pitch); const z = q[2] + cam; return [cxp + q[0] * f / z * sc, cyp - q[1] * f / z * sc, z]; };
     // floor
     ctx.lineWidth = 1;
+    ctx.strokeStyle = rgba(col.accent, 0.11);
+    ctx.beginPath();
     for (let g = -6; g <= 6; g++) {
       let a = P([g * 70, -260, -420]), b = P([g * 70, -260, 420]);
-      ctx.strokeStyle = rgba(col.accent, 0.08); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
       a = P([-420, -260, g * 70]); b = P([420, -260, g * 70]);
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
     }
-    // falling cubes (GPU-physics stand-ins)
-    const items: { pts: Vec[]; z: number; hot: boolean }[] = [];
+    ctx.stroke();
+    // Ballistic fall and two diminishing rebounds. The same gravity applies
+    // to the initial fall and both arcs, with restitution 0.4 at each hit.
     for (let i = 0; i < cubes.length; i++) {
-      const c = cubes[i]; let y = 350 - ((c.y + t * c.v) % 700);
-      const land = y < -250; if (land) y = -250 + c.s;
-      const ry = c.ay + t * c.w * (land ? 0 : 1), rx = c.ax + t * c.w * (land ? 0 : 0.7);
+      const c = cubes[i], floor = -260 + c.s;
+      const age = (t + c.y / 100) % (5 + c.v / 50);
+      const fall = Math.sqrt((350 - floor) / 160);
+      let y = 350 - 160 * age * age, elapsed = age - fall;
+      if (elapsed >= 0) {
+        y = floor;
+        for (const duration of [fall * .8, fall * .32]) {
+          if (elapsed < duration) { y += 160 * elapsed * (duration - elapsed); break; }
+          elapsed -= duration;
+        }
+      }
+      const center = P([c.x, y, c.z]);
+      const margin = 2 * c.s * f * sc / center[2];
+      if (center[0] < -margin || center[0] > W + margin || center[1] < -margin || center[1] > H + margin) continue;
+      const spin = Math.min(age, fall * 2.12) * c.w;
+      const ry = c.ay + spin, rx = c.ax + spin * .7;
       const pts = CUBE.map((v) => { const q = rot([v[0] * c.s, v[1] * c.s, v[2] * c.s], ry, rx); return P([q[0] + c.x, q[1] + y, q[2] + c.z]); });
-      items.push({ pts, z: pts[0][2], hot: i % 9 === 0 });
-    }
-    items.sort((a, b) => b.z - a.z);
-    items.forEach((it) => {
-      const depth = Math.max(0, Math.min(1, (1700 - it.z) / 1100));
-      ctx.strokeStyle = rgba(it.hot ? col.hot : col.accent, 0.12 + depth * 0.5);
+      const depth = Math.max(0, Math.min(1, (1700 - center[2]) / 1100));
+      ctx.strokeStyle = rgba(i % 9 === 0 ? col.hot : col.accent, 0.12 + depth * 0.5);
       ctx.beginPath();
-      CE.forEach((e) => { ctx.moveTo(it.pts[e[0]][0], it.pts[e[0]][1]); ctx.lineTo(it.pts[e[1]][0], it.pts[e[1]][1]); });
+      for (const [a, b] of CE) {
+        ctx.moveTo(pts[a][0], pts[a][1]);
+        ctx.lineTo(pts[b][0], pts[b][1]);
+      }
       ctx.stroke();
-    });
+    }
     // core: icosahedron shell, octahedron, cube
     const wire = (verts: Vec[], edges: number[][], R: number, ry: number, rx: number, color: RGB, alpha: number, lw: number) => {
       const p = verts.map((v) => P(rot([v[0] * R, v[1] * R, v[2] * R], ry, rx)));
@@ -243,30 +264,38 @@ function makeBrain(opt: SceneOptions): Draw {
       if (nodes[c[1]].l > n.l) out[i].push(idx);
     });
   });
+  const starts = out.slice(0, per).filter(row => row.length);
   const pulses: { e: number; u: number; v: number }[] = [];
   const spawn = () => {
-    const start = Math.floor(r() * per);
-    const e = out[start][Math.floor(r() * out[start].length)];
-    if (e !== undefined) pulses.push({ e, u: 0, v: 0.5 + r() * 0.7 });
+    const row = starts[Math.floor(r() * starts.length)];
+    const e = row?.[Math.floor(r() * row.length)];
+    if (e !== undefined) pulses.push({ e, u: 0, v: 1.15 + r() * 1.15 });
   };
-  for (let s = 0; s < 22; s++) { spawn(); if (pulses[pulses.length - 1]) pulses[pulses.length - 1].u = r(); }
+  // Spread the initial signals across all layers, including the still preview.
+  const forward = out.flat();
+  for (let s = 0; s < 22 && forward.length; s++) {
+    pulses.push({ e: forward[Math.floor(r() * forward.length)], u: r(), v: 1.15 + r() * 1.15 });
+  }
   let last = 0;
   return (ctx, t, W, H, col, par, opt) => {
     const dt = Math.min(0.05, Math.max(0, t - last)); last = t;
-    const narrow = W < 760;
-    const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)), cyp = H * 0.5;
-    const sc = Math.min(W * (narrow ? 1.3 : 0.95), H * 1.45) / 560, cam = 900, f = 800;
-    const yaw = t * 0.1 + 0.5 + par.x * 0.5, pitch = 0.18 + par.y * 0.25 + Math.sin(t * 0.2) * 0.06;
+    const narrow = W <= 960;
+    const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)), cyp = H * (narrow || opt.interactive === false ? .46 : .37);
+    const sc = Math.min(W * (narrow ? 1.3 : 0.95), H * (narrow ? 1.45 : 1.12)) / 560, cam = 900, f = 800;
+    const yaw = .38 + Math.sin(t * .42) * .48 + par.x * .5, pitch = 0.18 + par.y * 0.25 + Math.sin(t * 0.2) * 0.06;
     const P = nodes.map((n) => { const q = rot(n.p, yaw, pitch); const z = q[2] + cam; return [cxp + q[0] * f / z * sc, cyp - q[1] * f / z * sc, z]; });
     const glow = ctx.createRadialGradient(cxp, cyp, 0, cxp, cyp, 340 * sc);
     glow.addColorStop(0, rgba(col.accent, 0.14)); glow.addColorStop(1, rgba(col.accent, 0));
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
     ctx.lineWidth = 1;
-    edges.forEach((e) => {
-      const a = P[e[0]], b = P[e[1]], dz = Math.max(0, Math.min(1, (cam + 300 - (a[2] + b[2]) / 2) / 600));
-      ctx.strokeStyle = rgba(col.accent, 0.05 + dz * 0.2);
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-    });
+    // Batch the links into depth bands instead of stroking each separately.
+    const bands = Array.from({ length: 5 }, () => new Path2D());
+    for (const [i, j] of edges) {
+      const a = P[i], b = P[j];
+      const band = bands[Math.max(0, Math.min(4, Math.floor((cam + 300 - (a[2] + b[2]) / 2) / 120)))];
+      band.moveTo(a[0], a[1]); band.lineTo(b[0], b[1]);
+    }
+    bands.forEach((path, i) => { ctx.strokeStyle = rgba(col.accent, .08 + i * .06); ctx.stroke(path); });
     ctx.globalCompositeOperation = 'lighter';
     for (let i = pulses.length - 1; i >= 0; i--) {
       const pu = pulses[i]; pu.u += dt * pu.v;
@@ -308,7 +337,7 @@ function makeShader(opt: SceneOptions): Draw {
   for (let i = 0; i < 260; i++) stars.push({ x: r(), y: r(), s: r() < 0.9 ? 0.8 : 1.5, tw: r() * 6.283, b: 0.25 + r() * 0.6 });
   for (let k = 0; k < N; k++) { const uu = r(); disk.push({ r: 1.5 + Math.pow(uu, 2.2) * 3.4, a: r() * 6.283, w: (r() - 0.5) * 0.05, s: 0.7 + r() * 1.4 }); }
   return (ctx, t, W, H, col, par, opt) => {
-    const narrow = W < 760;
+    const narrow = W <= 960;
     const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)) + par.x * 14, cyp = H * 0.47 + par.y * 10;
     const rs = Math.min(W * (narrow ? 0.13 : 0.085), H * 0.15);
     const k = 0.16 + par.y * 0.05 + Math.sin(t * 0.15) * 0.015, tilt = -0.14 + par.x * 0.06;
@@ -383,23 +412,38 @@ function makeShader(opt: SceneOptions): Draw {
    Solid cells live on the GPU, outlined ones on the CPU; a CPU expert that keeps
    getting routed to swaps places with the coldest GPU one (adaptive placement). */
 function makeStrata(opt: SceneOptions): Draw {
-  const r = rng(31), LAYERS = 6, G = 6, CELL = 30, GAP = 38, K = 4, GAP_Y = 64;
+  const r = rng(31), LAYERS = 6, G = opt.density ? 4 : 6, CELL = 180 / G, GAP = 228 / G, K = 4, GAP_Y = 64;
   const layers = Array.from({ length: LAYERS }, () => Array.from({ length: G * G }, () => ({ gpu: r() < 0.6, act: r() * 0.4, heat: 0 })));
   const tokens: { y: number; v: number; next: number; beams: { l: number; c: number }[] }[] = [];
   const top = ((LAYERS - 1) / 2) * GAP_Y + 50;
-  const spawn = (y = top) => tokens.push({ y, v: 70 + r() * 40, next: 0, beams: [] });
+  const spawn = (y = top) => tokens.push({ y, v: 110 + r() * 40, next: 0, beams: [] });
   const n = Math.round(3 * (opt.density || 1)) || 1;
   for (let i = 0; i < n; i++) spawn(top - (i / n) * (top * 2));
+  const ly = (l: number) => ((LAYERS - 1) / 2 - l) * GAP_Y;
+  const cc = (c: number) => [((c % G) - (G - 1) / 2) * GAP, ((c / G | 0) - (G - 1) / 2) * GAP];
+
+  // The expert grid is fixed. Keep the corners and projected points across frames.
+  const cells = layers.flatMap((layer, l) => layer.map((e, c) => {
+    const [x, z] = cc(c), h = CELL / 2, y = ly(l);
+    const corners = [[x - h, y, z - h], [x + h, y, z - h], [x + h, y, z + h], [x - h, y, z + h]];
+    return { corners, pts: corners.map(() => [0, 0, 0]), z: 0, e };
+  }));
   let last = 0;
   return (ctx, t, W, H, col, par, opt) => {
     const dt = Math.min(0.05, Math.max(0, t - last)); last = t;
-    const narrow = W < 760;
-    const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)), cyp = H * 0.5;
-    const sc = Math.min(W * (narrow ? 1.2 : 0.9), H * 1.25) / 620, cam = 900, f = 800;
-    const yaw = t * 0.08 + 0.6 + par.x * 0.5, pitch = 0.42 + par.y * 0.2 + Math.sin(t * 0.2) * 0.04;
-    const P = (v: Vec) => { const q = rot(v, yaw, pitch); const z = q[2] + cam; return [cxp + q[0] * f / z * sc, cyp - q[1] * f / z * sc, z]; };
-    const ly = (l: number) => ((LAYERS - 1) / 2 - l) * GAP_Y;
-    const cc = (c: number) => [((c % G) - (G - 1) / 2) * GAP, ((c / G | 0) - (G - 1) / 2) * GAP];
+    const narrow = W <= 960;
+    const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)), cyp = H * (narrow || opt.interactive === false ? .46 : .37);
+    const sc = Math.min(W * (narrow ? 1.2 : 0.9), H * (narrow ? 1.25 : .99)) / 620, cam = 900, f = 800;
+    const yaw = .65 + Math.sin(t * .45) * .48 + par.x * 0.5, pitch = 0.42 + par.y * 0.2 + Math.sin(t * 0.2) * 0.04;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sinPitch = Math.sin(pitch);
+    const P = ([x, y, z]: Vec, out: Vec = []) => {
+      const depth = z * cy - x * sy;
+      out[2] = cam + y * sinPitch + depth * cp;
+      const scale = f * sc / out[2];
+      out[0] = cxp + (x * cy + z * sy) * scale;
+      out[1] = cyp - (y * cp - depth * sinPitch) * scale;
+      return out;
+    };
 
     const glow = ctx.createRadialGradient(cxp, cyp, 0, cxp, cyp, 360 * sc);
     glow.addColorStop(0, rgba(col.accent, 0.16)); glow.addColorStop(1, rgba(col.accent, 0));
@@ -411,7 +455,9 @@ function makeStrata(opt: SceneOptions): Draw {
       while (tk.next < LAYERS && tk.y <= ly(tk.next)) {
         const L = layers[tk.next]; tk.beams = [];
         for (let k = 0; k < K; k++) {
-          const c = Math.floor(r() * L.length); L[c].act = 1; L[c].heat += 1; tk.beams.push({ l: tk.next, c });
+          let c = Math.floor(r() * L.length);
+          while (tk.beams.some(beam => beam.c === c)) c = (c + 1) % L.length;
+          L[c].act = 1; L[c].heat += 1; tk.beams.push({ l: tk.next, c });
           if (!L[c].gpu && L[c].heat > 3) {
             let cold = -1; L.forEach((e, j) => { if (e.gpu && (cold < 0 || e.heat < L[cold].heat)) cold = j; });
             if (cold >= 0) { L[cold].gpu = false; L[c].gpu = true; }
@@ -424,13 +470,12 @@ function makeStrata(opt: SceneOptions): Draw {
     }
 
     // cells, back to front
-    const cells: { pts: number[][]; z: number; e: { gpu: boolean; act: number } }[] = [];
-    layers.forEach((L, l) => L.forEach((e, c) => {
-      e.act *= Math.pow(0.25, dt);
-      const [x, z] = cc(c), h = CELL / 2, y = ly(l);
-      const pts = [[x - h, y, z - h], [x + h, y, z - h], [x + h, y, z + h], [x - h, y, z + h]].map(P);
-      cells.push({ pts, z: (pts[0][2] + pts[2][2]) / 2, e });
-    }));
+    const decay = Math.pow(.25, dt);
+    for (const cell of cells) {
+      cell.e.act *= decay;
+      for (let i = 0; i < 4; i++) P(cell.corners[i], cell.pts[i]);
+      cell.z = (cell.pts[0][2] + cell.pts[2][2]) / 2;
+    }
     cells.sort((a, b) => b.z - a.z);
     ctx.lineWidth = 1;
     cells.forEach(({ pts, z, e }) => {
@@ -466,132 +511,110 @@ function makeStrata(opt: SceneOptions): Draw {
   };
 }
 
-/* -- rpu: an output-stationary systolic array. A operands flow in along the rows,
-   B along the columns, skewed one cycle a PE; each PE's pillar is its int32 sum,
-   growing for K cycles from the wavefront on. Then the rows shift out, one a cycle. */
+/* A and B meet on the diagonal. The lower strip in each PE is its shadow
+   register, independent of the live accumulator printed above it. */
 function makeRpu(): Draw {
-  const r = rng(53), N = 8, K = 16, GAP = 40, CELL = 28, STEP = 0.11;
-  const IDLE = 6, DRAIN = 2 * N - 2 + K, PERIOD = DRAIN + N + IDLE;
-  const sums = Array.from({ length: N * N }, () => 0.3 + r() * 0.7);
-  const at = (i: number, j: number): Vec => [(j - (N - 1) / 2) * GAP, 0, (i - (N - 1) / 2) * GAP];
+  const step = 44, board = N * step;
   return (ctx, t, W, H, col, par, opt) => {
-    const narrow = W < 760;
-    const cxp = W * (narrow ? 0.5 : (opt.focusX || 0.68)), cyp = H * (opt.focusY || 0.46);
-    const sc = Math.min(W * (narrow ? 1.2 : 0.9), H * 1.25) / 760, cam = 900, f = 800;
-    const yaw = 0.62 + Math.sin(t * 0.11) * 0.22 + par.x * 0.5, pitch = 0.62 + par.y * 0.2;
-    const P = (v: Vec) => { const q = rot(v, yaw, pitch); const z = q[2] + cam; return [cxp + q[0] * f / z * sc, cyp - q[1] * f / z * sc, z]; };
-    const p = (t / STEP) % PERIOD, cyc = Math.floor(p), shift = Math.max(0, cyc - DRAIN + 1);
-
-    const glow = ctx.createRadialGradient(cxp, cyp, 0, cxp, cyp, 360 * sc);
-    glow.addColorStop(0, rgba(col.accent, 0.14)); glow.addColorStop(1, rgba(col.accent, 0));
-    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-
-    // operand rails: A enters on the left of each row, B at the back of each column
-    ctx.lineWidth = 1;
-    for (let i = 0; i < N; i++) {
-      const a = P(at(i, -1.6)), b = P(at(i, N - 0.5)), c = P(at(-1.6, i)), d = P(at(N - 0.5, i));
-      ctx.strokeStyle = rgba(col.accent, 0.16);
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke();
-    }
-
-    // PEs: k = cycles since the wavefront reached PE (i, j)
-    const cells: { faces: number[][][]; z: number; v: number; hot: number }[] = [];
-    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-      const src = i - shift, k = p - i - j;
-      let v = 0, hot = 0;
-      if (shift > 0) v = src >= 0 ? sums[src * N + j] : 0;
-      else if (k > 0) { v = sums[i * N + j] * Math.min(1, k / K); hot = k < K ? Math.max(0, 1 - k / 3) + 0.25 : 0; }
-      const [x, , z] = at(i, j), h = CELL / 2, y = 3 + v * 46;
-      const top = [[x - h, y, z - h], [x + h, y, z - h], [x + h, y, z + h], [x - h, y, z + h]].map(P);
-      const bot = [[x - h, 0, z - h], [x + h, 0, z - h], [x + h, 0, z + h], [x - h, 0, z + h]].map(P);
-      const sides = [0, 1, 2, 3].map((e) => [bot[e], bot[(e + 1) % 4], top[(e + 1) % 4], top[e]]);
-      sides.sort((A, B) => (B[0][2] + B[1][2]) - (A[0][2] + A[1][2]));
-      cells.push({ faces: [...sides, top], z: (top[0][2] + top[2][2]) / 2, v, hot: Math.min(1, hot) });
-    }
-    cells.sort((a, b) => b.z - a.z);
-    cells.forEach(({ faces, z, v, hot }) => {
-      const dz = Math.max(0, Math.min(1, (cam + 240 - z) / 480));
-      const c = mix(col.accent, col.hot, hot);
-      faces.forEach((pts, n) => {
-        ctx.beginPath(); pts.forEach((q, m) => (m ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath();
-        const lit = n === 4 ? 0.22 + v * 0.45 + dz * 0.2 : 0.12 + v * 0.2;
-        ctx.fillStyle = rgba(mix(col.bg, c, lit), 0.94); ctx.fill();
-        ctx.strokeStyle = rgba(c, 0.18 + dz * 0.25 + hot * 0.45); ctx.stroke();
-      });
-    });
-
-    // operand pulses travelling one PE a cycle, and the row leaving the array
-    ctx.globalCompositeOperation = 'lighter';
-    const fr = p - cyc;
-    const dot = (v: Vec, a: number, rad: number) => {
-      const q = P(v), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], rad * sc);
-      g.addColorStop(0, rgba(col.hot, a)); g.addColorStop(1, rgba(col.hot, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(q[0], q[1], rad * sc, 0, 6.283); ctx.fill();
+    const compact = opt.interactive === false;
+    const stacked = W <= 960;
+    const scale = compact ? Math.min(W * .72, H * .99) / 460 :
+      Math.min(stacked ? W * .94 : W * .43, H * (stacked ? .96 : .56)) / 460;
+    const x = W * (stacked ? .5 : opt.focusX ?? .7);
+    const y = H * (compact ? .44 : stacked ? .49 : .32);
+    const clock = t * 5 + 10, cycle = Math.floor(clock), f = clock - cycle;
+    const state = rpuState(cycle);
+    const bg = rgba(col.bg, 1), lime = rgba(col.accent, 1), ice = rgba(col.hot, 1), ink = rgba(col.ink, 1);
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 310 * scale);
+    glow.addColorStop(0, rgba(col.accent, .17));
+    glow.addColorStop(1, rgba(col.accent, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 310 * scale, y - 310 * scale, 620 * scale, 620 * scale);
+    ctx.save();
+    ctx.translate(x + par.x * 12, y + par.y * 8);
+    ctx.scale(scale, scale);
+    ctx.translate(-155, -170);
+    ctx.font = '500 15px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = (text: string, x: number, y: number, color: string) => {
+      if (compact) return;
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
     };
-    if (shift === 0) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-      const k = cyc - i - j;
-      if (k < 0 || k >= K) continue;
-      const fade = 0.5 * (1 - k / K) + 0.15;
-      dot([(j - 1 + fr - (N - 1) / 2) * GAP + GAP / 2, 60, (i - (N - 1) / 2) * GAP], fade, 9);
-      dot([(j - (N - 1) / 2) * GAP, 60, (i - 1 + fr - (N - 1) / 2) * GAP + GAP / 2], fade, 9);
+    ctx.fillStyle = rgba(col.bg, .96);
+    ctx.fillRect(-6, -6, board + 12, board + 12);
+    ctx.strokeStyle = rgba(col.accent, .48);
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-6, -6, board + 12, board + 12);
+    label('B ↓', -32, -34, ice);
+    label('A →', -32, -8, lime);
+    for (let i = 0; i < N; i++) {
+      const pos = (i + .5) * step;
+      label(String(state.input(i, 'a')), -34, pos, lime);
+      label(String(state.input(i, 'b')), pos, -32, ice);
+      ctx.fillStyle = rgba(col.accent, .24);
+      ctx.fillRect(-21, pos - 1, board + 21, 2);
+      ctx.fillStyle = rgba(col.hot, .24);
+      ctx.fillRect(pos - 1, -21, 2, board + 21);
+      for (let j = 0; j < N; j++) {
+        const u = j * step, v = i * step;
+        const k = (state.phase - i - j + K) % K;
+        const wave = Math.max(0, 1 - (k + f) / 5);
+        const sum = state.sum(i, j), shadow = state.shadow(i, j);
+        ctx.fillStyle = rgba(col.deep, .68);
+        ctx.fillRect(u + 3, v + 6, 38, 36);
+        ctx.fillStyle = bg;
+        ctx.fillRect(u + 3, v + 3, 38, 36);
+        ctx.fillStyle = rgba(col.accent, .09 + Math.min(.38, Math.abs(sum) / 540) + wave * .42);
+        ctx.fillRect(u + 3, v + 3, 38, 36);
+        ctx.strokeStyle = rgba(col.accent, .32 + wave * .65);
+        ctx.strokeRect(u + 3, v + 3, 38, 36);
+        label(String(sum), u + 22, v + 19, wave > .65 ? rgba(col.bg, 1) : ink);
+        if (shadow !== null) {
+          ctx.fillStyle = ice;
+          ctx.fillRect(u + 6, v + 33, 6 + Math.min(20, Math.abs(shadow) / 10), 3);
+        }
+        // Opposing ports carry a new operand into each PE every clock.
+        ctx.fillStyle = lime;
+        ctx.fillRect(u - 6 + f * 9, v + 20, 4, 4);
+        ctx.fillStyle = ice;
+        ctx.fillRect(u + 20, v - 6 + f * 9, 4, 4);
+      }
+      if (state.outputRow >= 0) {
+        ctx.fillStyle = ice;
+        ctx.fillRect(pos - 2, board + 6 + f * 11, 4, 5);
+        label(String(state.shadow(N - 1, i)), pos, board + 32, ice);
+      }
     }
-    if (shift > 0 && shift <= N) for (let j = 0; j < N; j++) dot([(j - (N - 1) / 2) * GAP, 20, (N - 0.5 + fr * 0.8 - (N - 1) / 2) * GAP], 0.6 * (1 - fr), 16);
-    ctx.globalCompositeOperation = 'source-over';
+    if (state.outputRow >= 0) label('C' + state.outputRow, -32, board + 32, ice);
+    else label('INT8 × INT8 → INT32', board / 2, board + 32, lime);
+    ctx.restore();
   };
 }
 
 const SCENES: Record<SceneKind, (opt: SceneOptions) => Draw> = { forge: makeForge, engine: makeEngine, brain: makeBrain, shader: makeShader, strata: makeStrata, rpu: makeRpu };
 
 export function startScene(canvas: HTMLCanvasElement, kind: SceneKind, opt: SceneOptions): () => void {
-  // The black hole is the pack's own GLSL in WebGL; makeShader stays as the no-WebGL fallback.
-  if (kind === 'shader') { const stop = startBlackHole(canvas, opt); if (stop) return stop; }
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return () => {};
-  const draw = (SCENES[kind] || makeForge)(opt);
-  let W = 1, H = 1, raf = 0, alive = true, visible = true;
-  const still = !!opt.still || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const par = { x: 0, y: 0 }, target = { x: 0, y: 0 };
-  const col = {} as Colors;
-  const t0 = performance.now() - (opt.seed || 0) * 1000;
-  const readColors = () => {
+  return animate(canvas, opt, kind === 'shader', () => {
+    if (kind === 'shader') {
+      const paint = createBlackHole(canvas, opt);
+      if (paint) return paint;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return () => {};
+    const draw = SCENES[kind](opt);
+    const col = {} as Colors;
     const cs = getComputedStyle(canvas);
     col.accent = parseColor(cs.getPropertyValue('--accent'), [239, 146, 94]);
     col.hot = parseColor(cs.getPropertyValue('--scene-hot'), [245, 238, 227]);
     col.ink = parseColor(cs.getPropertyValue('--ink'), [245, 238, 227]);
     col.bg = parseColor(cs.getPropertyValue('--surface-000'), [15, 21, 27]);
     col.deep = mix(col.bg, col.accent, 0.42);
-  };
-  const frame = (now: number) => {
-    const t = still ? 4 + (opt.seed || 0) : (now - t0) / 1000;
-    par.x += (target.x - par.x) * 0.04; par.y += (target.y - par.y) * 0.04;
-    ctx.clearRect(0, 0, W, H);
-    draw(ctx, t, W, H, col, par, opt);
-  };
-  const resize = () => {
-    const rc = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-    W = Math.max(1, rc.width); H = Math.max(1, rc.height);
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (still) frame(performance.now());
-  };
-  const loop = (now: number) => {
-    if (!alive) return;
-    if (visible && !document.hidden) frame(now);
-    raf = requestAnimationFrame(loop);
-  };
-  const onMove = (e: PointerEvent) => {
-    if (opt.interactive === false) return;
-    target.x = e.clientX / innerWidth - 0.5; target.y = e.clientY / innerHeight - 0.5;
-  };
-  readColors(); resize();
-  const ro = new ResizeObserver(resize); ro.observe(canvas);
-  const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; }); io.observe(canvas);
-  const colTimer = setInterval(() => { readColors(); if (still) frame(performance.now()); }, 600);
-  addEventListener('pointermove', onMove, { passive: true });
-  if (!still) raf = requestAnimationFrame(loop);
-  return () => {
-    alive = false; cancelAnimationFrame(raf); clearInterval(colTimer);
-    ro.disconnect(); io.disconnect();
-    removeEventListener('pointermove', onMove);
-  };
+    return (t, W, H, par) => {
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      draw(ctx, t, W, H, col, par, opt);
+    };
+  });
 }

@@ -83,7 +83,7 @@ export const PROJECTS: Record<ProjectId, Project> = {
     name: 'RustingPU', stem: 'PU',
     kicker: 'AI accelerator / SystemVerilog / Verilator',
     short: 'Simulate an INT8 accelerator in Verilator with a Rust driver.',
-    lede: 'Follow a RustingBrain network from training to a simulated chip. The systolic array multiplies INT8 matrices, and the Rust driver checks the output bit for bit against the CPU reference.',
+    lede: 'Watch an 8×8 systolic array multiply INT8 matrices. Each cell holds its own INT32 sum. Blue bars track completed results as they shift down, one row per clock, while the next tile computes.',
     stats: [
       { value: '97.25%', label: 'MNIST accuracy, equal to host int8' },
       { value: '98.50%', label: 'Array utilization at 8×8' },

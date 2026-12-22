@@ -3,6 +3,7 @@
    default BH_* settings) plus the tone mapping from program/final.fsh, so the
    site shows the same black hole as the pack. Returns null without WebGL; the
    caller then falls back to the canvas 2D scene. */
+import type { Paint } from './animation';
 import type { SceneOptions } from './scene';
 
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
@@ -147,7 +148,7 @@ void main() {
   gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }`;
 
-export function startBlackHole(canvas: HTMLCanvasElement, opt: SceneOptions): (() => void) | null {
+export function createBlackHole(canvas: HTMLCanvasElement, opt: SceneOptions): Paint | null {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false, powerPreference: 'low-power' });
   if (!gl) return null;
   const sh = (type: number, src: string) => {
@@ -164,16 +165,10 @@ export function startBlackHole(canvas: HTMLCanvasElement, opt: SceneOptions): ((
   const U = (n: string) => gl.getUniformLocation(prog, n);
   const uRes = U('uRes'), uHole = U('uHole'), uScale = U('uScale'), uTime = U('uTime'), uPar = U('uPar');
 
-  let W = 1, H = 1, raf = 0, alive = true, visible = true;
-  const still = !!opt.still || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const par = { x: 0, y: 0 }, target = { x: 0, y: 0 };
-  const t0 = performance.now() - (opt.seed || 0) * 1000;
-  const frame = (now: number) => {
-    const t = still ? 4 + (opt.seed || 0) : (now - t0) / 1000;
-    par.x += (target.x - par.x) * 0.04; par.y += (target.y - par.y) * 0.04;
+  return (t, W, H, par) => {
     // Panels: hole at focusX, clear of the code card; narrow panels keep it in the top band above the copy.
     // Short canvases (tiles, docs banner) scale it to their height.
-    const k = canvas.width / W, panel = H >= 300, narrow = panel && W < 720;
+    const k = canvas.width / W, panel = opt.interactive !== false, narrow = panel && W <= 960;
     const hx = W * (narrow ? 0.5 : (opt.focusX || 0.68));
     const hy = !panel ? H * 0.36 : narrow && H > 500 ? 150 : H * 0.42;
     const scale = !panel ? H * 0.1 : narrow ? W * 0.05 : Math.min(W * 0.034, H * 0.068);
@@ -184,32 +179,5 @@ export function startBlackHole(canvas: HTMLCanvasElement, opt: SceneOptions): ((
     gl.uniform1f(uTime, t);
     gl.uniform2f(uPar, par.x, par.y);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
-  const resize = () => {
-    const rc = canvas.getBoundingClientRect();
-    // ponytail: render at ≤1x device pixels; the scene is soft and this keeps big panels cheap.
-    const dpr = Math.min(devicePixelRatio || 1, 1);
-    W = Math.max(1, rc.width); H = Math.max(1, rc.height);
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    frame(performance.now());
-  };
-  const loop = (now: number) => {
-    if (!alive) return;
-    if (visible && !document.hidden) frame(now);
-    raf = requestAnimationFrame(loop);
-  };
-  const onMove = (e: PointerEvent) => {
-    if (opt.interactive === false) return;
-    target.x = e.clientX / innerWidth - 0.5; target.y = e.clientY / innerHeight - 0.5;
-  };
-  resize();
-  const ro = new ResizeObserver(resize); ro.observe(canvas);
-  const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; }); io.observe(canvas);
-  addEventListener('pointermove', onMove, { passive: true });
-  if (!still) raf = requestAnimationFrame(loop);
-  return () => {
-    alive = false; cancelAnimationFrame(raf);
-    ro.disconnect(); io.disconnect();
-    removeEventListener('pointermove', onMove);
   };
 }
