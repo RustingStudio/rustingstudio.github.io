@@ -7,6 +7,15 @@ order: 5
 description: "A major version: the image pipeline's public types gained fields and variants. Code written for 4.0.0 needs these changes:"
 source: "https://github.com/RustingStudio/RustingBrain/blob/main/CHANGELOG.md"
 ---
+## 6.1.0
+
+- Combine attention, Gated DeltaNet and multi-head latent attention with per-layer mixers.
+- Train shared blocks with depth routing, n-gram memory and multi-token prediction.
+- Add an experimental XLA backend for dense language models.
+- When migrating from 5.x, use `attention()` or `attention_mut()` on attention
+  blocks. Pass the zero-based recursion index to `TransformerBlock::forward_train`.
+  Use zero for a single pass. Exhaustive precision matches must handle `Precision::Bf16`.
+
 ## 5.0.0
 
 A major version: the image pipeline's public types gained fields and variants.

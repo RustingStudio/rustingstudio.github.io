@@ -3,77 +3,87 @@ title: "AMD GPUs"
 project: "strata"
 kind: "docs"
 group: "Guides"
-order: 6
-description: "All benchmarks in the README were run on an NVIDIA RTX 3060. AMD GPUs run the Vulkan backend (--backend vulkan), and everything known about them comes from user reports (RX 9070 XT on Linux with RADV, and on Windows with AMD's driver). Expect problems; this page lists the known ones and what to send when you hit a new one."
+order: 11
+description: "An AMD card runs on Vulkan or on HIP. Without --backend, a machine without CUDA opens Vulkan."
 source: "https://github.com/RustingStudio/RustingStrata/blob/main/docs/AMD.md"
 ---
-All benchmarks in the README were run on an NVIDIA RTX 3060. AMD GPUs run the Vulkan backend
-(`--backend vulkan`), and everything known about them comes from user reports (RX 9070 XT on Linux with RADV, and on
-Windows with AMD's driver). Expect problems; this page lists the known ones and what to send when you hit a new one.
+An AMD card runs on Vulkan or on HIP. Without `--backend`, a machine without CUDA opens Vulkan.
 
-Needs a Vulkan 1.3 driver and subgroup size 32 or a fixed subgroup size 64. The wave64 path has been tested on
-Radeon VII (Vega 20) with RADV Mesa 26.0.8. It runs the same int8 kernels as wave32: each 64-lane subgroup is split
-into two logical 32-lane warps. The optimized batched-prefill path can differ from token-by-token inference at near
-ties; `--chunk 0` uses token-by-token prefill when closer agreement with the CPU reference matters more than prompt
-processing speed.
+| Backend | Flags | Needs |
+|---|---|---|
+| Vulkan | `--gpu --backend vulkan` | Vulkan 1.3 driver, subgroup size 32 or a fixed subgroup size 64 |
+| HIP (experimental) | `--gpu --backend hip` | ROCm and an RDNA card. See [HIP.md](/strata/docs/hip/). |
 
-## First line of the output
+On an integrated GPU (Strix Halo), HIP with `STRATA_MAP_EXPERTS=1` prefills about 25% faster and Vulkan decodes faster (44 against 39 tok/s on Qwen4) but locks the experts in RAM, which HIP does not. See [Integrated GPUs](/strata/docs/hip/#integrated-gpus).
 
-Every run on Vulkan starts with a line like:
+Vulkan on AMD is known from user reports only: RX 9070 XT on Linux with RADV, and on Windows with AMD's driver. The
+wave64 path was tested on Radeon VII (Vega 20) with RADV Mesa 26.0.8. Expect problems. Tested cards are in
+[SUPPORTED_GPUS.md](/strata/docs/supported-gpus/). The README benchmarks are from an NVIDIA RTX 3060.
+
+`--chunk 0` prefills token by token. It is slower, and agrees more closely with the CPU reference at near ties.
+
+## What the driver offers
+
+`STRATA_VERBOSE=1` prints one line with what the driver has:
 
 ```
 vulkan: AMD Radeon RX 9070 XT (radv Mesa 26.2.5), device-coherent memory yes, cooperative matrix f16 yes int8 no, conditional rendering yes
 ```
 
-- `device-coherent memory` must be `yes` for models whose experts do not all fit in VRAM (see below).
-- `cooperative matrix` speeds up prefill. `int8 no` is normal on RDNA. Without it, prefill attention uses a
-  shared-memory tiled fallback; the `_dp` GEMM kernels still run without tensor cores.
-- `conditional rendering` lets decode recover when the CPU expert worker is slow. With `no`, a slow worker is an error.
+- `device-coherent memory` must be `yes` when not all experts fit in VRAM.
+- `cooperative matrix` speeds up prefill. `int8 no` is normal on RDNA.
+- `conditional rendering`: with `no`, a slow CPU expert worker is an error.
+
+Current builds add `int8 dot product` and `maxComputeSharedMemorySize` to the line.
 
 ## Known issues
 
-**Slow decode with experts on the CPU, and "GPU waits for the CPU expert worker that timed out and resumed: N".**
-While the CPU computes the experts that are not in VRAM, the GPU polls a small mailbox buffer for the answer. On AMD the
-GPU caches that buffer unless it comes from device-coherent memory (`VK_AMD_device_coherent_memory`), and then it misses
-the answer and waits until it gives up. RADV hides the extension on RDNA4 (RX 9000) unless the driconf option
-`radv_device_coherent_memory` is set. RustingStrata sets it before it opens Vulkan (unless you set it yourself) and prints a
-warning when an AMD GPU still has no device-coherent memory. If the first line says `device-coherent memory no`, send
-the output of `vulkaninfo | grep -i coherent`. A few resumed waits on a busy CPU are normal; hundreds are not.
+| Symptom | What to do |
+|---|---|
+| Slow decode with experts on the CPU, and hundreds of `worker stalls` at the end of the run | Look for the `no VK_AMD_device_coherent_memory` warning at start. A few stalls on a busy CPU are normal. |
+| The GPU resets during a long prefill | Halve `STRATA_VK_ATTN_BUDGET`, or lower `--chunk`. amdgpu resets a job that runs past its `lockup_timeout` (2 s on recent kernels); `amdgpu.lockup_timeout=10000` on the kernel command line also helps. |
+| `the forward pass produced NaN or infinite logits` | Rerun with `STRATA_NAN_TRACE=1` and attach the output. Seen once on Qwen3-Next 80B with a 15K prompt. |
+| A split over two cards (`--device 0,1`) is slower than expected | amdgpu clocks a waiting card down. The command below took one report from 44 to 57 tok/s decode. |
+| Load fails for lack of VRAM | Lower `--ctx`, use `--kv q8`, or lower `--chunk`. |
 
-**The GPU resets during a long prefill.** amdgpu resets a submission that runs for more than 10 s. Prefill submits
-each layer separately, and attention within a chunk is split into smaller submits once its query-key work passes a
-budget (`STRATA_VK_ATTN_BUDGET`, query-key pairs per slice; default 268435456, 0 turns slicing off). If it still
-happens, try a smaller `--chunk`.
-
-**"the forward pass produced NaN or infinite logits".** Seen once on Qwen3-Next 80B with a 15K prompt. Rerun with
-`STRATA_NAN_TRACE=1`, which prints per-layer magnitudes and the first layer with a non-finite value, and attach the
-output.
-
-**A model split over two cards (`--device 0,1`) is slower than expected.** Each card waits while the other works, and
-amdgpu clocks it down in those gaps. `echo high > /sys/class/drm/cardN/device/power_dpm_force_performance_level` (as
-root, for each card; `auto` restores the default) keeps the clocks up: 44 to 57 tok/s decode in one two-card report.
-The per-device times that `generate` prints on a split show whether a card is slow.
-
-**Load fails for lack of VRAM.** The desktop on the same card takes memory, and the driver's free-memory estimate can
-be more than it will allocate. Lower `--ctx`, use `--kv q8`, or a smaller `--chunk`.
+```bash
+# "device-coherent memory no": send this output
+vulkaninfo | grep -i coherent
+# two cards: as root, for each card ("auto" restores the default)
+echo high > /sys/class/drm/cardN/device/power_dpm_force_performance_level
+```
 
 ## Switches for testing
 
-Environment variables; set any of them to turn the feature off:
+Environment variables. If one of them makes a problem go away, say which one in the issue.
 
-- `STRATA_VK_NO_COOP`: no cooperative matrices.
-- `STRATA_VK_ATTN_BUDGET=N`: query-key pairs of prefill attention per submit (default 268435456; 0 disables slicing).
-- `STRATA_VK_DP_OLD`: use the old per-query prefill attention fallback instead of the tiled one (A/B and rollback).
-- `STRATA_VK_NO_COND`: no conditional rendering.
-- `STRATA_VK_NO_TQ`: no separate transfer queue for expert uploads.
-- `STRATA_VK_SMEM_LIMIT=49152`: treat the device as allowing this much workgroup shared memory. The AMD proprietary driver reports 32768 on an RX 9070 XT although the card has 64 KB; RustingStrata raises that to 49152 itself on RDNA3/4 cards with this driver (no kernel needs more). For any other card that reports too little, set it by hand. Do not set it above what the card really has (issue #20).
-- `radv_device_coherent_memory=false`: undo the RADV option RustingStrata sets.
+| Variable | What it does |
+|---|---|
+| `STRATA_VK_NO_COOP` | No cooperative matrices. |
+| `STRATA_VK_ATTN_BUDGET=N` | Query-key pairs of prefill attention per submit. Default 268435456 with cooperative matrices, 33554432 without and for Inkling 2. `0` turns slicing off. |
+| `STRATA_VK_DP_OLD` | The old per-query prefill attention fallback instead of the tiled one. |
+| `STRATA_VK_NO_COND` | No conditional rendering. |
+| `STRATA_VK_DP4=0` or `1` | Float GEMM (`0`) or int8 dot-product GEMM (`1`) on a card without int8 cooperative matrices. |
+| `STRATA_VK_NO_TQ` | No separate transfer queue for expert uploads. |
+| `STRATA_VK_GFX_QUEUE` | Runs on the graphics queue family, as earlier versions did, instead of a compute-only one (AMD's async compute). On the graphics queue a long prefill dispatch holds the desktop's frames back. |
+| `STRATA_VK_PRIORITY=low` | Runs the compute queue at low priority, so the desktop on the same GPU stays smooth (`medium`, `high` also work). Needs a driver with queue priorities. |
+| `STRATA_VK_SMEM_LIMIT=49152` | Treats the device as allowing this much workgroup shared memory. |
+| `radv_device_coherent_memory=false` | Undoes the RADV option RustingStrata sets. RADV hides device-coherent memory on RDNA4 (RX 9000) without it. |
 
-If one of these makes a problem go away, say which one in the report.
+- A card without cooperative matrices (RDNA2 and older) prints `prefill attention: tiled`.
+- `STRATA_VK_DP4` defaults to int8 when the card has int8 dot products in hardware, and always on RADV. Vega 10
+  (gfx900) on the AMD proprietary driver takes the float GEMM, about 11x faster there. On RADV, a Vega 64 hung in
+  long agentic runs with the float GEMM.
+- `STRATA_VK_SMEM_LIMIT`: the AMD proprietary driver reports 32768 on an RX 9070 XT although the card has 64 KB.
+  RustingStrata raises that to 49152 itself. Never set it above what the card has.
 
 ## What to send in an issue
 
 - GPU model, OS, driver and version (Mesa version on Linux).
 - The output of `vulkaninfo --summary`.
 - The full output of the failing command, including the first `vulkan:` line.
-- If decode is slow: `rustingstrata bench --model <file> --gpu --backend vulkan --pp 1024 --tg 128` with the same model.
+- If decode is slow, the output of this with the same model:
+
+```bash
+rustingstrata bench --model <file> --gpu --backend vulkan --pp 1024 --tg 128
+```

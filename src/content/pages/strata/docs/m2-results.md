@@ -3,7 +3,7 @@ title: "M2 results: GPU forward"
 project: "strata"
 kind: "docs"
 group: "Reference"
-order: 9
+order: 17
 description: "Model: Qwen3.6-35B-A3B-UD-Q2_K_XL, RTX 3060 12 GB, Ryzen 5 7600X. llama.cpp reference commit 5d8ccdf9d."
 source: "https://github.com/RustingStudio/RustingStrata/blob/main/docs/m2-results.md"
 ---

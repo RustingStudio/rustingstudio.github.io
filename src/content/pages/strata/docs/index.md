@@ -4,170 +4,173 @@ project: "strata"
 kind: "docs"
 group: "Start"
 order: 0
-description: "A pure-Rust inference engine for Qwen GGUF models: Qwen3.5/3.6 (qwen35moe, qwen35), Qwen3-Next (qwen3next), Qwen3.8-Flash-Next (qwen4exp), Qwen3 (qwen3, qwen3moe), DeepSeek-V4.1-Flash (deepseek41), GLM-5.3-Flash (glm5-next) and Recursive Flint (flint). CUDA kernels are compiled at run time with NVRTC through cudarc, and the same kernels also run on Vulkan (--backend vulkan): no C++ build step, no ggml. Experts that do not fit in VRAM run on the CPU at the same time as the GPU work, and the expert placement adapts to the routing it sees."
+description: "RustingStrata is a pure-Rust inference engine for GGUF models, built for MoE models that do not fit in VRAM. Experts that do not fit in VRAM run on the CPU at the same time as the GPU work. It runs on CUDA and Vulkan with no C++ build step and no ggml, and it has a chat page and an OpenAI-compatible server."
 source: "https://github.com/RustingStudio/RustingStrata/blob/main/README.md"
 ---
-A pure-Rust inference engine for Qwen GGUF models: Qwen3.5/3.6 (`qwen35moe`, `qwen35`), Qwen3-Next (`qwen3next`),
-Qwen3.8-Flash-Next (`qwen4exp`), Qwen3 (`qwen3`, `qwen3moe`), DeepSeek-V4.1-Flash (`deepseek41`), GLM-5.3-Flash (`glm5-next`) and Recursive Flint (`flint`). CUDA kernels are
-compiled at run time with NVRTC through cudarc, and the same kernels also run on Vulkan (`--backend vulkan`): no C++
-build step, no ggml. Experts that do not fit in VRAM run on the CPU at the same time as the GPU work, and the expert
-placement adapts to the routing it sees.
+[![Reviewed by Aletheore](https://img.shields.io/badge/Reviewed%20by-Aletheore-16140F)](https://aletheore.com)
 
-Version 1.2.3. Docs: [usage and server API](/strata/docs/usage/), [hosting for other people](/strata/docs/hosting/),
-[supported GPUs](/strata/docs/supported-gpus/), [AMD notes](/strata/docs/amd/), [LoRA](/strata/docs/lora/),
-[all benchmarks](/strata/docs/benchmarks/), [benchmark history](https://github.com/RustingStudio/RustingStrata/blob/main/docs/README.md).
+RustingStrata is a pure-Rust inference engine for GGUF models, built for MoE models that do not fit in VRAM. Experts
+that do not fit in VRAM run on the CPU at the same time as the GPU work. It runs on CUDA and Vulkan with no C++ build
+step and no ggml, and it has a chat page and an OpenAI-compatible server.
+
+Supported models: Qwen3, Qwen3-Next, Qwen3.5/3.6, Qwen3.8-Flash-Next, Qwen4-35B-A3B, MiniCPM5, Recursive Flint, Gemma 4,
+DeepSeek-V4.1-Flash, GLM-5.3-Flash, Hy4-flash, Inkling 2 Mini, Kolibri 1.1, GigaChat 4, Muse Glimmer 1.5, NemoChonk Nano, Kaze-T1 and Ternary Bonsai 2. The GGUF
+types and the notes for each model are in [docs/MODELS.md](/strata/docs/models/).
+
+Version 1.8.8.
 
 ## Numbers
 
-Reference machine: RTX 3060 12 GB, Ryzen 5 7600X, 32 GB RAM. Model: `Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf` (11.7 GiB,
-does not fit in VRAM). llama.cpp is the 2026-10-28 build 11876, tuned for the same file (`-ncmoe 12 -ub 2048
--b 2048`, flash attention; with its default ubatch its 4K prefill is ~1550).
+Qwen3.6-35B-A3B on an RTX 3060 12 GB (Ryzen 5 7600X, 32 GB RAM), CUDA, greedy, against llama.cpp tuned for the same
+file. Neither file fits in VRAM.
 
-| | CUDA | Vulkan | llama.cpp |
-|---|---|---|---|
-| Prefill, 4K prompt | **2216 tok/s** (2169-2252) | 2154 (2140-2162) | ~2236 (2183-2310) |
-| Decode after 4K prompt | **113.4 tok/s** (110.9-114.8) | 113.6 | 66.5 |
-| Decode, short prompt (like tg128) | **118.2 tok/s** (117.0-118.8) | 117.3 | 68.4 |
-| Decode with MTP drafts (`--mtp 1`, greedy), short / after 4K | **up to 160 / 152 tok/s** | 158 / 154 | (its MTP is slower) |
-| 32K: prefill / decode | **1800 / 91.9 tok/s** | 1582 / 90.7 | |
-| Greedy top-1 agreement with llama.cpp (20 prompts x 32 tokens), either llama.cpp mode | 98-99% | 98-99% | 98.3% (its batch vs token-by-token modes) |
-
-Measured with `rustingstrata bench --gpu --mtp 0 --pp 512,4096,32768 --tg 128 --reps 3 --ctx 32896`, mean of 3 rounds
-(range in brackets); llama.cpp from `llama-server` timings, 4047-token prompt + 128 tokens, 3 runs.
-MTP gains depend on the text.
-Agreement counts a token when it matches llama.cpp run token by token or with the context as one batch;
-llama.cpp's own two modes agree on only 98.3%. The remaining misses are near-ties where
-float rounding order picks a different token. The expert placement adapts between runs and the CPU and
-GPU expert kernels round differently, so greedy output can change at such near-ties from one run to the next. MTP
-on and off give identical greedy tokens.
-
-With less VRAM, simulated on the 3060 with `--vram-margin` (not measured on real 8 GB or 6 GB cards): ~8 GB
-keeps 116 / 110 tok/s decode (short / after 4K) and 2128 tok/s 4K prefill, ~6 GB 105 / 97 and 2056.
-
-Other models, greedy "The capital of France is" with `--gpu` (CUDA / Vulkan, second run):
-
-| Model | Types | Decode |
+| | RustingStrata | llama.cpp |
 |---|---|---|
-| Qwen3.5-2B (fine-tune) Q4_K_M | Q4_K, Q6_K, ... | 208 / 208 tok/s |
-| Qwen3-4B-Instruct-2507 Q4_K_M (dense) | Q4_K, Q6_K | 104 / 110 tok/s |
-| Qwen3.5-9B Q5_K_S | Q5_K, Q6_K, Q8_0 | 51 / 53 tok/s |
-| Qwen3-30B-A3B-Instruct-2507 UD-Q2_K_XL | Q2_K to Q6_K | 114 / 123 tok/s |
-| Qwen3.8-27B UD-IQ3_XXS (dense, 10.8 GB on GPU) | IQ1_S to IQ4_XS, Q2_K to Q8_0 | 20.6 / 20.5 tok/s |
-| Qwen3.6-35B-A3B UD-IQ4_XS (57% of experts fit in VRAM) | IQ3_S, IQ4_XS, Q6_K, Q8_0 | 94 / 96 tok/s |
-| Qwen3-Next-80B-A3B-Instruct UD-IQ1_S (most experts on the CPU) | IQ1_S to IQ4_NL, Q4_K to Q8_0, BF16 | 92 / 90 tok/s |
-| Qwen3.8-Flash-Next GSQ-RCO IQ2_XS (64 GB in two files, pass the `-00001-of-00002` one; 18% of experts fit in VRAM, and with 32 GB RAM the rest are partly read from disk) | Q2_0, IQ1_M to IQ4_XS, Q6_K, Q8_0, F16, BF16 | 22 / 20 tok/s |
+| UD-Q5_K_M (25.2 GiB), decode after a 4K prompt | **80.5 tok/s** | 64.4 |
+| UD-Q5_K_M, prefill of a 4K prompt | **1530 tok/s** | 1118-1122 |
+| UD-Q2_K_XL (11.7 GiB), decode after a 4K prompt | **113.4 tok/s** | 66.5 |
+| UD-Q2_K_XL, prefill of a 4K prompt | 2216 tok/s | ~2236 |
 
-Supported GGUF types: F32, F16, BF16, Q8_0, Q4_0, Q4_1, Q5_0, Q5_1, Q2_0, TQ1_0, TQ2_0, Q2_K-Q6_K, IQ1_S, IQ1_M,
-IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL.
+### Many users at once
 
-## Build
+`serve --parallel N` decodes the requests together in one batched forward (CUDA). The table is total decode tok/s on
+the same machine. The load script is `tools/loadtest.py`: N streamed chats at once, 128 reply tokens each, greedy.
 
-Needs Rust (2024 edition) and one of:
+| Clients | Qwen3-4B, RustingStrata (Q4_K_M) | Qwen3-4B, vLLM 0.33 (bf16) | Qwen3.6-35B-A3B UD-Q5_K_M, RustingStrata |
+|---:|---:|---:|---:|
+| 1 | 91.3 | 36.7 | 49.0 |
+| 4 | 228.1 | 139.9 | 88.9 |
+| 16 | 799.0 | 520.1 | 100.7 |
+| 64 | 1698 | 1688-1765 | 129.3 |
 
-- an NVIDIA driver with the CUDA NVRTC library (loaded at run time). Volta (sm_70), Turing (sm_75) and Ampere or newer
-  (sm_80+) work; CUDA 13 dropped Volta, so a V100 needs the 12.x toolkit. Pascal and older use Vulkan.
-  The library is found by name (`libnvrtc.so`; on Windows `nvrtc64_130_0.dll` or `nvrtc64_120_0.dll`, on `PATH` or
-  under `%CUDA_PATH%\bin`); `STRATA_NVRTC` names another file. Without it the run falls back to Vulkan.
-- a Vulkan 1.3 driver with shaderFloat64, int8/16/64 and subgroup size 32 or a fixed 64 (tested on RTX 3060, Radeon VII
-  and V100; Intel Arc lacks shaderFloat64).
+- vLLM runs bf16 weights and RustingStrata runs Q4_K_M, so the Qwen3-4B columns are not like for like.
+- The 27 GB MoE file does not fit on the 12 GB card, so vLLM was not run on it.
+- The MoE column moves by about 30% between runs on this machine.
 
-`--gpu` picks CUDA when it loads, else Vulkan; `--backend` chooses. The first CUDA run compiles the kernels (~15 s) and
-caches them. Every GPU tried so far is in [docs/SUPPORTED_GPUS.md](/strata/docs/supported-gpus/); AMD notes are in
-[docs/AMD.md](/strata/docs/amd/).
+The method, Vulkan, the other models and the quality checks are in [docs/BENCHMARKS.md](/strata/docs/benchmarks/).
 
-```sh
-cargo build --release
+## Install
+
+```powershell
+# Windows: installs to %LOCALAPPDATA%\Programs\RustingStrata, adds it to PATH, makes a Start menu entry
+irm https://raw.githubusercontent.com/RustingStudio/RustingStrata/main/install.ps1 | iex
 ```
 
-On Windows, install the Visual Studio C++ Build Tools first (one dependency compiles C code).
+```bash
+# Linux x86_64: installs to ~/.local/bin
+curl -fsSL https://raw.githubusercontent.com/RustingStudio/RustingStrata/main/install.sh | sh
+
+# Arch Linux (AUR)
+yay -S rustingstrata-bin
+
+# From source (Rust 2024 edition; on Windows install the Visual Studio C++ Build Tools first)
+cargo build --release    # the binary is target/release/rustingstrata
+```
+
+Binaries are also on the [releases page](https://github.com/RustingStudio/RustingStrata/releases).
+
+`rustingstrata update` replaces the binary with the newest release. `rustingstrata update --check` only says whether
+one is out, and `serve` prints a line at start when one is. A binary from a package manager (the AUR package) is
+updated with that package manager.
+
+### GPU requirements
+
+`--gpu` picks CUDA when it loads, else Vulkan. `--backend cuda`, `--backend vulkan` or `--backend hip` chooses one.
+
+| Backend | Needs |
+|---|---|
+| CUDA | An NVIDIA driver with the CUDA NVRTC library. Pascal (sm_61), Volta (sm_70), Turing (sm_75) and Ampere or newer (sm_80+). |
+| Vulkan | A Vulkan 1.3 driver with int8/16/64 and subgroup size 32 or a fixed 64. shaderFloat64 is used where present; without it (Intel Arc) the FP64-free kernel variants run, see [docs/INTEL_ARC.md](/strata/docs/intel-arc/). |
+| HIP | A ROCm runtime with hiprtc (`libamdhip64.so`, `libhiprtc.so`). Experimental: see [docs/HIP.md](/strata/docs/hip/). |
+
+- The first CUDA run compiles the kernels (~15 s) and caches them. HIP compiles for the card's `gfx` target on first
+  use.
+- CUDA 13 dropped Pascal and Volta, so a P40 or a V100 needs the 12.x toolkit. Maxwell and older cards use Vulkan.
+- NVRTC is found by name: `libnvrtc.so`, or `nvrtc64_130_0.dll` or `nvrtc64_120_0.dll` on Windows (on `PATH` or
+  under `%CUDA_PATH%\bin`). `STRATA_NVRTC` names another file. Without NVRTC the run falls back to Vulkan.
+- A Vulkan driver without one of the features is refused at start, with the list of what it lacks.
+- A user runs Inkling 2 Mini on an Intel Arc B580 with Vulkan.
+
+Every GPU tried so far is in [docs/SUPPORTED_GPUS.md](/strata/docs/supported-gpus/).
+
+### Uninstall
+
+Delete the binary and the data folders. The models folder can be large: keep it if other tools use the files.
+
+```bash
+rm ~/.local/bin/rustingstrata           # AUR: yay -R rustingstrata-bin
+rm -r ~/.cache/rusting_strata           # kernels, calibration, expert profiles
+rm -r ~/.local/share/rusting_strata     # downloaded models, usage stats
+```
+
+Windows (PowerShell):
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\RustingStrata", "$env:LOCALAPPDATA\rusting_strata"
+Remove-Item "$([Environment]::GetFolderPath('Programs'))\RustingStrata.lnk"
+$d = "$env:LOCALAPPDATA\Programs\RustingStrata"
+[Environment]::SetEnvironmentVariable('Path', ((([Environment]::GetEnvironmentVariable('Path','User')) -split ';') -ne $d) -join ';', 'User')
+```
+
+`XDG_CACHE_HOME`, `XDG_DATA_HOME` and `--models-dir` move these folders: delete them where you pointed them. Models
+that the chat page found in the Hugging Face or llama.cpp cache stay there.
 
 ## Quick start
 
-Run `rustingstrata` with no arguments (double-click `rustingstrata.exe` on Windows; release binaries are on the GitHub releases page).
-It starts a server on http://127.0.0.1:8080 and opens a chat page that downloads models from Hugging Face and switches
-between the ones in your models folder. Any app that takes an OpenAI-compatible address (Open WebUI, Jan, SillyTavern,
-code editors) can use `http://127.0.0.1:8080/v1`.
+Run `rustingstrata` with no arguments, or double-click `rustingstrata.exe` on Windows. It starts a server on
+http://127.0.0.1:8080 and opens the chat page. The chat page downloads models from Hugging Face and switches between
+the models in your models folder.
 
-From a terminal:
+Any app that takes an OpenAI-compatible address can use `http://127.0.0.1:8080/v1` (Open WebUI, Jan, SillyTavern,
+code editors).
 
-```sh
-M=path/to/Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf
+`rustingstrata interface` asks a few questions in the terminal, prints the command they make and runs it.
 
-target/release/rustingstrata calibrate --model $M     # once per model and machine: best chunk size, MTP drafts
-target/release/rustingstrata generate --model $M --gpu --prompt "Write a haiku about rivers." -n 128
-target/release/rustingstrata chat --model $M --gpu    # --think for thinking mode, --temp 0.7 to sample
-target/release/rustingstrata bench --model $M --gpu --pp 512,4096 --tg 128
-# Image input (Qwen3-VL or Gemma 4 mmproj; works with or without --gpu, and --mmproj is optional when it is a sibling file).
-# `generate` is raw completion; for chat-tuned models use `chat`, or put the model's chat template in --prompt:
-target/release/rustingstrata chat --model $M --mmproj $MMPROJ --image photo.jpg --gpu
-STRATA_API_KEY=secret target/release/rustingstrata serve --model $M --gpu --addr 127.0.0.1:8080
+With flags:
+
+```bash
+M=path/to/model.gguf
+
+rustingstrata serve --gpu --open               # the chat page; it downloads models
+rustingstrata calibrate --model $M --dry-run   # preview what calibrate will measure
+rustingstrata calibrate --model $M             # once per model and machine: finds the fastest settings
+rustingstrata chat --model $M --gpu            # --think false turns thinking off, --temp 0.7 samples
+rustingstrata generate --model $M --gpu --prompt "Write a haiku about rivers." -n 128
+rustingstrata serve --model $M --gpu --addr 127.0.0.1:8080
+rustingstrata serve --model $M --gpu --pretty --graph --status-interval 250ms   # live metrics and speed graphs
+rustingstrata bench --model $M --gpu --pp 512,4096 --tg 128
 ```
 
-Without `--gpu` everything runs on the CPU reference, which is slow and meant for checking. Flags, the OpenAI and
-Anthropic APIs, tool calls, caching and multi-GPU are in [docs/USAGE.md](/strata/docs/usage/).
+Without `--gpu` the model runs on the CPU reference, which is slow and meant for checking. On a machine without a
+usable GPU, use `--fast-cpu`. DeepSeek, GLM, Hy4 and Inkling 2 open the GPU by themselves.
+[Kaze-T1](/strata/docs/models/#kaze-t1-10m-a7m) runs on the CPU without extra flags.
 
-## DeepSeek-V4.1-Flash (IQ2_XXS, 249 GB)
+## Docs
 
-`chat`, `generate` and `serve` detect the `deepseek41` architecture and run it on the CPU reference forward, with the
-matvecs and a 9 GB expert cache on the CUDA card (no `--gpu` flag needed). Pass the first shard; the others are found
-next to it.
-
-```sh
-M=DeepSeek-V4.1-Flash-1017-GSQ-RCO-IQ2_XXS-00001-of-00006.gguf
-rustingstrata chat     --model $M [--think]
-rustingstrata generate --model $M --prompt "The capital of France is" -n 64
-rustingstrata serve    --model $M --addr 127.0.0.1:8080 [--api-key K]
-```
-
-| DeepSeek-V4.1-Flash IQ2_XXS (249 GB), RTX 3060 12 GB, 30 GB RAM | RustingStrata | llama.cpp b12116 (`--cpu-moe`) |
-|---|---|---|
-| Decode | 1.8 tok/s at first, 2-3.6 tok/s now (VRAM expert cache with LRU) | 0.3-1.5 tok/s (cold) |
-| Prefill | ~2 tok/s on short prompts (0.5 s/token), ~0.5 tok/s at 1400 tokens | 0.5-0.9 tok/s (cold) |
-| Teacher-forced top-1 vs llama.cpp | 189/192 short, 21/23 on 1425 tokens (misses are near-ties) | - |
-| Sampling, tool calls | no sampling; tool calls in `serve` | supported |
-
-The llama.cpp numbers are from the first cold runs on this box and the RustingStrata numbers from the last runs
-before the model was deleted; they were not re-measured side by side, and both move with the page cache.
-Decode varies run to run with the page cache, because the experts that miss VRAM are read from the GGUF.
-`STRATA_DS_GPU_EXPERTS=<GB>` sets the VRAM weight budget; unset, it is 80% of free VRAM (about 9 GB on a 12 GB
-card). Prefill is one token at a time. Prompt plus reply is limited only by the model's trained context from the GGUF (1,048,576; `STRATA_DS_CTX` lowers it; checked against llama.cpp only up to a 1425-token prompt), decoding is greedy only, and sampling is not supported. Tool calls work in `serve`: the prompt matches the model template (jinja2 render, three cases byte for byte) and the reply's `<｜DSML｜ calls>` block is parsed, but this path has not been run against the model itself.
-
-## GLM-5.3-Flash (UD-Q2_K_XL, 119 GB)
-
-`chat`, `generate` and `serve` detect the `glm5-next` architecture (Kimi-delta attention, sparse MLA attention, four-stream
-hyper-connections, sigmoid MoE) and run the CPU reference forward, with the dense matvecs and an expert cache on the
-CUDA card (`STRATA_DS_GPU_EXPERTS=<GB>` sets the budget, which also counts the non-expert weights; unset, it is 90% of
-free VRAM, about 10 GB on a 12 GB card). Pass the first shard.
-
-```sh
-M=GLM-5.3-Flash-UD-Q2_K_XL-00001-of-00004.gguf
-rustingstrata chat     --model $M
-rustingstrata generate --model $M --prompt "The capital of France is" -n 64
-rustingstrata serve    --model $M --addr 127.0.0.1:8080 [--api-key K]
-```
-
-Greedy output equals llama.cpp b12119 (`--cpu-moe`) for 32 tokens on 3 fixed prompts on the CPU path; with the GPU matvecs
-prompts 1 and 2 still match for 32 tokens and prompt 3 flips at the first token, a near-tie (logprob -2.65 against -2.73). Fed llama.cpp's own 64 tokens per prompt (teacher-forced), the GPU path picks the same top-1 on 188 of 192 steps; the four misses are llama.cpp near-ties (margins 0.03-0.53 logprob). Tokenizer ids
-match llama.cpp on 29 test strings and the chat template matches `/apply-template` on 2 conversations.
-On an RTX 3060 12 GB with 30 GB RAM decode took about 0.4-0.7 s per token with warm page cache (about 55% VRAM expert-cache
-hits on a short text); after the 2026-11-12 batching and prompt-preload changes, `bench --pp 1 --tg 24` measured 2.3-2.6 tok/s
-warm, 32-token runs fell to 1.5-1.8 tok/s as the page cache turned over, and a 128-token prompt with hot-expert preload
-decoded at 1.6 tok/s. A paired run on 2026-11-13 (64 greedy tokens through `serve`, llama.cpp, ours, ours, llama.cpp; short prompt and `tools/prompts/bench-natural.txt`, 429 tokens) gave 1.35 tok/s decode against 0.62 on the long prompt and 1.57 against 0.57 on the short one, load until ready in 5 s against 66-73 s, and a first token after 84-93 s against 73-76 s on the long prompt; on the short prompt the first token came after 17-19 s with a warm page cache against 6-8 s. Everything moves with the page cache. A fresh teacher-forced check on 3 prompts x 32 tokens matched llama.cpp's top token on 96 of 96 steps (top-5 overlap 91.9%, mean |dlogprob| 0.230).
-Caveats: prefill runs 512-token chunks layer by layer so each routed expert is read once per chunk (a 380-word, about 550-token prompt prefilled in 209 s with 512-token chunks against 325 s with 128, identical logprobs; short prompts cost more per token because the experts stream from SSD once per chunk, `STRATA_GLM_CHUNK` sets the size); prompt plus reply is limited only by the model's trained context from the GGUF (1,048,576; `STRATA_GLM_CTX` lowers it, and the KV cache grows with the text, so RAM is the real bound; the k-pool sparse-attention indexer takes over past 2048 rows and was checked against llama.cpp up to 3.6k tokens: same top-5 sets, same first token); the NextN/MTP layer is unused; decoding is greedy only; tool calls work in `serve` (the prompt matches llama.cpp's template byte for byte, checked on one tool call and one tool-result round trip); the reasoning
-text comes back in `content` before `</think>`.
+- [USAGE.md](/strata/docs/usage/): every command and flag, the chat page, the server API, prompt caching, several GPUs.
+- [MODELS.md](/strata/docs/models/): supported models and GGUF types, and the notes for each model.
+- [HOSTING.md](/strata/docs/hosting/): running a server for other people.
+- [RPC.md](/strata/docs/rpc/): running the first layers on a GPU in another machine.
+- [CALIBRATION.md](/strata/docs/calibration/): `rustingstrata calibrate` and the file it writes.
+- [BENCHMARKS.md](/strata/docs/benchmarks/): every model against llama.cpp. Older runs are in the
+  [benchmark history](https://github.com/RustingStudio/RustingStrata/blob/main/docs/README.md#benchmark-history).
+- [SUPPORTED_GPUS.md](/strata/docs/supported-gpus/), [AMD.md](/strata/docs/amd/), [HIP.md](/strata/docs/hip/): the GPUs tried so far,
+  AMD notes, the HIP backend.
+- [VISION.md](/strata/docs/vision/): image input. [LORA.md](/strata/docs/lora/): LoRA adapters.
+- [ROADMAP.md](https://github.com/RustingStudio/RustingStrata/blob/main/ROADMAP.md): what is planned. Ideas from users are welcome.
 
 ## Development
 
-```sh
-cargo test --release                      # GPU tests need the model: STRATA_MODEL=path/to/model.gguf
-python -I tools/parity.py $M --extra "--gpu" --tag gpu   # agreement with llama.cpp (needs llama-server once)
+```bash
+cargo build --release
+cargo test --release      # GPU tests need the model: STRATA_MODEL=path/to/model.gguf
+python -I tools/parity.py $M --extra=--gpu --tag gpu   # agreement with llama.cpp (needs llama-server once)
 ```
 
-Source map: `src/gguf.rs` (file reader), `src/quant/` (dequantization), `src/model.rs` (CPU reference forward),
-`src/cuda/` and `src/vulkan/` (GPU kernels, behind `src/backend.rs`), `src/gpu_model.rs` and
-`src/gpu_model/prefill.rs` (GPU forward and chunked prefill), `src/expert_cache.rs` (expert placement),
-`src/cpu_moe.rs` and `src/cpu_worker.rs` (CPU experts), `src/deepseek/` (DeepSeek-V4.1), `src/glm/` (GLM-5.3), `src/serve.rs` (HTTP),
-`src/chat.rs` (chat templates and tool calls), `src/main.rs` (CLI).
+CI only builds, so run the tests before a pull request.
+
+The command line is in `src/main.rs`, the HTTP server in `src/serve.rs`, the CPU reference forward in `src/model.rs`
+and the GPU forward in `src/gpu_model.rs`. The GPU backends are `src/cuda/`, `src/vulkan/` and `src/hip/`.
 
 ## License
 

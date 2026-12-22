@@ -101,11 +101,19 @@ const MANIFEST = {
     docs: [
       ['README.md', 'index', 'Start', 'Overview'],
       ['docs/USAGE.md', 'usage', 'Guides'],
+      ['docs/MODELS.md', 'models', 'Guides', 'Supported models'],
+      ['docs/CALIBRATION.md', 'calibration', 'Guides'],
+      ['docs/RPC.md', 'rpc', 'Guides'],
+      ['docs/HIP.md', 'hip', 'Guides'],
+      ['docs/INTEL_ARC.md', 'intel-arc', 'Guides'],
       ['docs/HOSTING.md', 'hosting', 'Guides'],
       ['docs/LORA.md', 'lora', 'Guides'],
       ['docs/VISION.md', 'vision', 'Guides'],
       ['docs/SUPPORTED_GPUS.md', 'supported-gpus', 'Guides'],
       ['docs/AMD.md', 'amd', 'Guides'],
+      ['docs/COMPARING.md', 'comparing', 'Reference'],
+      ['docs/DEEPSEEK_L40S.md', 'deepseek-l40s', 'Reference'],
+      ['docs/qwen4-long-context-results.md', 'qwen4-long-context', 'Reference'],
       ['docs/BENCHMARKS.md', 'benchmarks', 'Reference'],
       ['docs/baseline.md', 'baseline', 'Reference'],
       ['docs/m2-results.md', 'm2-results', 'Reference'],
@@ -114,13 +122,6 @@ const MANIFEST = {
       ['docs/V100-results.md', 'v100-results', 'Reference'],
       ['docs/datacenter-nvidia-results.md', 'datacenter-nvidia-results', 'Reference'],
       ['THANKS.md', 'thanks', 'Reference'],
-    ],
-    tutorials: [],
-  },
-  runner: {
-    repo: 'RustingRunner',
-    docs: [
-      ['README.md', 'index', 'Start', 'Overview'],
     ],
     tutorials: [],
   },
@@ -195,7 +196,7 @@ for (const [project, m] of Object.entries(MANIFEST).filter(([p]) => !ONLY || p =
       const h1 = md.match(/^# (.+)$/m);
       if (h1) md = md.replace(h1[0], ''); // DocsShell renders the title
       const title = titleOverride ?? plain(h1?.[1] ?? slug);
-      const firstPara = md.split(/\n\s*\n/).map((b) => b.trim()).find((b) => b && !/^([#>!|`<-]|\* |\d+\.)/.test(b) && !/^\*\*[^*]+:\*\*/.test(b));
+      const firstPara = md.split(/\n\s*\n/).map((b) => b.trim()).find((b) => b && !b.startsWith('[![') && !/^([#>!|`<-]|\* |\d+\.)/.test(b) && !/^\*\*[^*]+:\*\*/.test(b));
       const fm = { title, project, kind, group, order, description: plain(firstPara ?? ''), source: `https://github.com/${ORG}/${m.repo}/blob/main/${file}`, ...extra };
       const yaml = Object.entries(fm).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n');
       await writeFile(new URL(`${project}/${kind}/${slug}.md`, OUT), `---\n${yaml}\n---\n${md.trimStart()}`);

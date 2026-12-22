@@ -1,9 +1,9 @@
 ---
 import Logo from './Logo.astro';
-import { GH, u } from '../data/projects';
+import { GH, IDS, PROJECTS, KAZE, u } from '../data/projects';
 const cols: [string, [string, string, string?][]][] = [
-  ['Projects', [['RustingEngine', u('/engine/'), 'copper'], ['RustingBrain', u('/brain/'), 'verdigris'], ['RustingShader', u('/shader/'), 'cobalt'], ['RustingStrata', u('/strata/'), 'amethyst'], ['RustingPU', u('/rpu/'), 'phosphor'], ['RustingRunner', u('/runner/'), 'tourmaline']]],
-  ['Learn', [['Engine docs', u('/engine/docs/')], ['Brain tutorials', u('/brain/tutorials/')], ['Science', u('/science/')], ['Releases', GH + 'RustingEngine/releases']]],
+  ['Projects', IDS.map(id => [PROJECTS[id].name, u(`/${id}/`), PROJECTS[id].theme])],
+  ['Learn', [['Engine docs', u('/engine/docs/')], ['Brain tutorials', u('/brain/tutorials/')], ['Science', u('/science/')], ['Strata models', u('/strata/docs/models/')], [KAZE.name, KAZE.url]]],
   ['Community', [['Contributing', GH + '.github/blob/main/CONTRIBUTING.md'], ['Support', GH + '.github/blob/main/SUPPORT.md'], ['Code of Conduct', GH + '.github/blob/main/CODE_OF_CONDUCT.md'], ['GitHub', 'https://github.com/RustingStudio']]],
 ];
 ---
@@ -12,7 +12,7 @@ const cols: [string, [string, string, string?][]][] = [
     <div class="gr-footer-top">
       <div class="gr-footer-brand">
         <Logo size={30} wordmark />
-        <p>Independent projects exploring how Rust and GPU computing can reshape engines, learning, and graphics.</p>
+        <p>We build game engines, graphics tools and machine learning software in Rust, from training to local inference.</p>
       </div>
       {cols.map(([title, links]) => (
         <div class="gr-footer-col">

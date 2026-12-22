@@ -3,7 +3,7 @@ title: "V100 results"
 project: "strata"
 kind: "docs"
 group: "Reference"
-order: 12
+order: 20
 description: "Machine: Tesla V100-SXM2-32GB, driver 580.178.04, Vulkan 1.4.312, CachyOS. strata v1.2.0 + the gemmi_dp shared-memory fix (branch v100)."
 source: "https://github.com/RustingStudio/RustingStrata/blob/main/docs/V100-results.md"
 ---

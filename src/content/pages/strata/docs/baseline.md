@@ -3,7 +3,7 @@ title: "llama.cpp baseline (M0)"
 project: "strata"
 kind: "docs"
 group: "Reference"
-order: 8
+order: 16
 description: "Reference machine: RTX 3060 12 GB (about 1.7 GB used by the desktop), Ryzen 5 7600X, 32 GB RAM, CachyOS. llama.cpp commit 5d8ccdf9d, CUDA build (sm_86), flash attention on, all layers on GPU (-ngl 99). Model: Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf (11.70 GiB)."
 source: "https://github.com/RustingStudio/RustingStrata/blob/main/docs/baseline.md"
 ---

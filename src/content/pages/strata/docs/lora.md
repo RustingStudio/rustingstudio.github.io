@@ -1,40 +1,65 @@
 ---
-title: "RustingStrata LoRA Abliteration"
+title: "LoRA adapters"
 project: "strata"
 kind: "docs"
 group: "Guides"
-order: 3
-description: "Runtime LoRA abliteration support for RustingStrata: an abliteration adapter is applied to the base model without requantizing or baking a new file; base GGUF weights on disk are never modified and memory uses F32 arithmetic (lossless equivalent of W + B·A·scale on resident tensors)."
+order: 8
+description: "Contributed by @jazir555 in #15."
 source: "https://github.com/RustingStudio/RustingStrata/blob/main/docs/LORA.md"
 ---
-Runtime LoRA abliteration support for RustingStrata: an abliteration adapter is applied to the base model **without requantizing or baking a new file**; base GGUF weights on disk are never modified and memory uses F32 arithmetic (lossless equivalent of `W + B·A·scale` on resident tensors).
+`--lora` applies a GGUF LoRA adapter when the model loads. The base GGUF is not changed. The main use is abliteration:
+an adapter that removes the refusal direction.
 
-## Why it works (research basis)
-
-Abliteration via LoRA is a **rank-1, closed-form** weight edit, not a fine-tune. The refusal direction `d` is extracted from residual-stream activations and written into LoRA factors:
-`B = d`, `A = -α·dᵀW`. In GGUF adapter form (llama.cpp semantics), targets are the **residual writers** — `attn.o_proj`, per-expert `down_proj`, shared-expert `down_proj`, `ssm_out`, `ple_value`. Folding `scale`/`alpha` into `A` means runtime application `y += scale·(B·A)·x` matches baked output exactly (no re-quantization needed; the only information step is base dequantization to F32, which is also exact for F32 comparisons).
+Contributed by [@jazir555](https://github.com/jazir555) in
+[#15](https://github.com/RustingStudio/RustingStrata/pull/15).
 
 ## Usage
 
+```bash
+rustingstrata generate --model MODEL.gguf --lora ADAPTER.gguf --prompt "..." -n 50
+rustingstrata serve --model MODEL.gguf --lora ADAPTER.gguf:0.8 --ctx 32768
 ```
-rustingstrata.exe generate --model MODEL.gguf --lora ADAPTER.gguf:1.0 --prompt "..." -n 50
-rustingstrata.exe serve --model MODEL.gguf --lora ADAPTER.gguf:1.0 --addr 127.0.0.1:8080 --ctx 32768
-rustingstrata.exe chat --model MODEL.gguf --lora ADAPTER.gguf:1.0
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--lora PATH[:SCALE]` | scale 1.0 | The adapter and its strength. Repeatable; adapters add up. |
+
+- It works on the CPU and the GPU (CUDA and Vulkan), in `generate`, `chat`, `serve`, `bench`, `perplexity` and `score`.
+  `calibrate` accepts the flag and ignores it.
+- Windows paths with a drive letter (`C:\adapters\a.gguf`) work with and without a scale.
+- Only the Qwen-family models take adapters: `qwen3`, `qwen3moe`, `qwen3next`, `qwen35`, `qwen35moe`, `qwen4exp`.
+  `gemma4`, `glm5-next`, `deepseek41`, `hy_v4_flash`, `kolibri1`, `gigachat4`, `inkling2_loop`, `inkling2` and `raon1`
+  do not apply `--lora`: the run warns and goes on without it. To use an adapter with them, merge it into the model
+  first with llama.cpp's `llama-export-lora`.
+
+## Adapter format
+
+The format of llama.cpp's `convert_lora_to_gguf.py`: `NAME.lora_a` and `NAME.lora_b` for each target tensor `NAME`,
+and an optional `adapter.lora.alpha`. The adapter must be made for the same base model.
+
+```
+W' = W + m * B * A      m = scale * alpha / rank, or scale when the adapter has no alpha
 ```
 
-`--lora` takes `path:scale` (repeatable) at the top level so `generate`/`chat`/`serve`/`bench`/`perplexity`/`score` apply it. `calibrate` accepts it for consistency but always calibrates the base model. Scale defaults to `1.0`; with `n_expert == 1` an adapter applies to every routed expert slot. Missing adapter targets warn (`lora: target … not found, skipping`). Graph capture (`CUDA graph` / Vulkan conditional) is bypassed for LoRA decode forwards.
+These lines on stderr mean a target is left out:
 
-## Two application paths (both lossless)
+```
+lora: target NAME not found, skipping
+lora: target NAME is RxC, adapter is RxC; skipping
+lora: target NAME has N experts, expected 1; skipping
+```
 
-- **Baked (non-expert tensors).** `attn_output`, `ssm_out`, `ple_value`, and the shared-expert `ffn_down_shexp` are dequantized to F32 **once at load** and `scale·(B·A)` is added in F32, then stored as F32 `Weights::built` overrides. CPU and GPU read these modified weights identically; oven-resume is a no-op for them.
-- **Runtime (routed experts).** `ffn_down_exps` stays quantized in memory (to avoid materializing huge F32 expert matrices). Routed expert down LoRA is applied on the fly in `Model::ffn` (CPU) and in `GpuModel::apply_lora_gpu_down` (GPU): `y += Σ_e w_e · Σ_r b_r·(a_r·act_e)`. The GPU path reads expert identity from `ids` (misses filtered via `slots < 0`) and dequantizes Q8 packed activations (`ffq`) to F32 for quantized down weights; float-typed down weights read post-SwiGLU `ge`. The correction is added to the residual (`x`/`mo`) **before** `hc_write` so hyper-connection models keep it. A per-layer mark makes Vulkan `finish`/resume replay skip layers that already got the correction. Prefill uses the step path when LoRA is present (`pf=None`).
+The last line is for per-expert tensors other than `blk.N.ffn_down_exps.weight`, which are not supported. One expert
+slice for that tensor is applied to every expert.
 
-## Verification status
+## Cost and limits
 
-- Unit/integration tests green (`cargo test --release --lib`, `--test model`, `--test gpu_model`, `--test cpu_moe`).
-- Reported audit found and fixed: Vulkan resume double-apply, baked-tensor growth on model switch (the F32 copies are owned by `Weights` and freed on reload; synthesized `ssm_beta`/`ssm_alpha` are preserved), LoRA calibration poisoning (calibration is skipped for LoRA runs so tuning stays clean), stale help text, Windows `path:scale` parsing, `alpha/rank` scaling, single-expert fan-out.
-
-## Limits
-
-- LoRA and MTP/speculative decode together: LoRA disables graph capture (used, not errors). Batched prefill is bypassed under LoRA (step path), which is slower but numerically consistent with decode.
-- KLD against llama.cpp requires per-backend numeric parity outside LoRA math; LoRA application itself is exactly reproducible by design (`W + scale·B·A`).
+- With `--fast-cpu` an adapter costs almost nothing: 8.7 tok/s against 8.5 without it (Ternary Bonsai 2B, rank-1
+  adapter on 48 tensors, i5-8365U).
+- On CUDA the per-expert `ffn_down_exps` part runs on the GPU, so prefill and decode keep their normal paths. On
+  Vulkan, and on files with rotated experts, an adapter makes prefill run token by token and decode slower. MTP
+  drafts still work.
+- Without `--fast-cpu`, targets such as `attn_output`, `ssm_out`, `ple_value` and `ffn_down_shexp` are held as F32 in
+  host RAM and count toward `--max-ram`. The load prints the tensor count and the MB, and stops with an error when
+  they do not fit. An adapter for every projection of a dense 27B model takes about 100 GB.
+- Output is not compared against llama.cpp with the same adapter.

@@ -1,5 +1,6 @@
 ---
 // The global bar. Under 900px it collapses to logo + a menu (native popover, no JS).
+import { pagesOf } from '../lib/content';
 import Logo from './Logo.astro';
 import Icon from './Icon.astro';
 import { PROJECTS, IDS, u, type ProjectId } from '../data/projects';
@@ -9,12 +10,16 @@ const pr = project && PROJECTS[project];
 const items: [string, string][] = [
   ['Projects', u('/#projects')],
   ['Docs', u(`/${project ?? 'engine'}/docs/`)],
-  ['Tutorials', u(`/${project ?? 'brain'}/tutorials/`)],
   ['Science', u('/science/')],
   ['Team', u('/team/')],
   ['Audit', u('/audit/')],
   ['Community', u('/#community')],
 ];
+if (!project || (await pagesOf(project, 'tutorials')).length) {
+  items.splice(2, 0, ['Tutorials', u(`/${project ?? 'brain'}/tutorials/`)]);
+} else if (project === 'strata') {
+  items.splice(2, 0, ['Models', u('/strata/docs/models/')]);
+}
 ---
 <header class:list={['gr-header', clear && 'is-clear']} data-theme={pr?.theme}>
   <Logo size={28} wordmark href={u('/')} />

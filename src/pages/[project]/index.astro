@@ -29,20 +29,16 @@ const tutorials = await pagesOf(project, 'tutorials');
         </div>
       </div>
     </section>
-    <section class="gr-root gr-section" data-theme={pr.theme}>
-      <div class="gr-container">
-        <span class="gr-kicker">Tutorials</span>
-        <h2 class="gr-section-h">Learn by building</h2>
-        {tutorials.length ? (
-          <>
-            <TutorialPath project={project} progress={false} steps={tutorials.slice(0, 4).map((p) => ({ title: p.data.title, href: hrefOf(p), summary: p.data.description, minutes: p.data.minutes, level: p.data.group }))} />
-            <div class="gr-section-more"><Button variant="secondary" icon="path" arrow href={u(`/${project}/tutorials/`)}>All {tutorials.length} chapters</Button></div>
-          </>
-        ) : (
-          <p class="gr-empty">No tutorials yet. Start with the <a href={u(`/${project}/docs/`)}>{pr.name} docs</a>.</p>
-        )}
-      </div>
-    </section>
+    {tutorials.length > 0 && (
+      <section class="gr-root gr-section" data-theme={pr.theme}>
+        <div class="gr-container">
+          <span class="gr-kicker">Tutorials</span>
+          <h2 class="gr-section-h">Learn by building</h2>
+          <TutorialPath project={project} progress={false} steps={tutorials.slice(0, 4).map((p) => ({ title: p.data.title, href: hrefOf(p), summary: p.data.description, minutes: p.data.minutes, level: p.data.group }))} />
+          <div class="gr-section-more"><Button variant="secondary" icon="path" arrow href={u(`/${project}/tutorials/`)}>All {tutorials.length} chapters</Button></div>
+        </div>
+      </section>
+    )}
   </main>
   <SiteFooter />
 </Base>

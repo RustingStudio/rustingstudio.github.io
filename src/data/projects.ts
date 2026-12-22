@@ -1,6 +1,6 @@
-// Copy and measured stats from design-system/components/bundle.js (PROJECTS).
-export type ProjectId = 'engine' | 'brain' | 'shader' | 'strata' | 'rpu' | 'runner';
-export type Theme = 'copper' | 'verdigris' | 'cobalt' | 'amethyst' | 'phosphor' | 'tourmaline';
+// Project summaries and measurements from the upstream repositories.
+export type ProjectId = 'engine' | 'brain' | 'shader' | 'strata' | 'rpu';
+export type Theme = 'copper' | 'verdigris' | 'cobalt' | 'amethyst' | 'phosphor';
 
 export interface Project {
   id: ProjectId; theme: Theme; scene: ProjectId; index: string;
@@ -13,13 +13,18 @@ export interface Project {
 
 export const GH = 'https://github.com/RustingStudio/';
 
+export const KAZE = {
+  name: 'Kaze-T1-10M-A7M',
+  url: 'https://huggingface.co/rusting-studio/Kaze-T1-10M-A7M',
+};
+
 export const PROJECTS: Record<ProjectId, Project> = {
   engine: {
     id: 'engine', theme: 'copper', scene: 'engine', index: '01',
     name: 'RustingEngine', stem: 'Engine',
     kicker: 'Game engine / Vulkan / Physics',
-    short: 'A Rust game engine with Vulkan rendering, an editor, and hybrid CPU/GPU physics.',
-    lede: 'A GPU-first game engine for physics-heavy scenes. Vulkan rendering, a Blender-style editor, and hybrid physics — you decide what the CPU owns and what the GPU simulates.',
+    short: 'Build physics-heavy games with Vulkan and a visual editor.',
+    lede: 'Simulate thousands of collisions on the GPU while the CPU handles gameplay. Build a scene in the editor, script it in Rust and replay the same scenario to measure your changes.',
     stats: [
       { value: '2,191', unit: 'FPS', label: '10,000 GPU-simulated cubes' },
       { value: '119', unit: 'FPS', label: '50,000 colliding GPU cubes' },
@@ -34,8 +39,8 @@ export const PROJECTS: Record<ProjectId, Project> = {
     id: 'brain', theme: 'verdigris', scene: 'brain', index: '02',
     name: 'RustingBrain', stem: 'Brain',
     kicker: 'Deep learning / CUDA / Metal',
-    short: 'A deep-learning library in Rust, from small networks to transformer language models and text-to-image.',
-    lede: 'Train anything from an XOR network to a 300M-parameter transformer on one desktop GPU. No Python, no C++ build step — CUDA kernels compile at startup. It also runs published FLUX, Stable Diffusion and Wan 2.2 models.',
+    short: 'Train neural networks in Rust, from XOR to language models.',
+    lede: 'Start with a two-layer network or train a transformer on one desktop GPU. RustingBrain 6.1 lets you mix attention types, reuse decoder blocks and give selected tokens extra computation.',
     stats: [
       { value: '300M', label: 'Parameter LMs on a single GPU' },
       { value: '21,787', label: 'tok/s training at 4 × 1024 (PyTorch: 20,544)' },
@@ -50,8 +55,8 @@ export const PROJECTS: Record<ProjectId, Project> = {
     id: 'shader', theme: 'cobalt', scene: 'shader', index: '03',
     name: 'RustingShader', stem: 'Shader',
     kicker: 'Shader pack / GLSL / Iris',
-    short: 'A cinematic Iris shader pack for Minecraft, with a black hole in the End.',
-    lede: 'A cinematic shader pack for Minecraft Java Edition. Soft PCSS shadows, deferred water with caustics, volumetric clouds and light — and a gravitationally lensed black hole in the End.',
+    short: 'Bring soft shadows and volumetric light to Minecraft Java Edition.',
+    lede: 'Watch sunlight ripple across the seabed, follow the phases of the moon and see a black hole bend light in the End. Load the GLSL shader pack through Iris.',
     stats: [
       { value: 'PCSS', label: 'Soft shadows, deferred lighting' },
       { value: '3', label: 'Dimensions, each lit its own way' },
@@ -65,25 +70,25 @@ export const PROJECTS: Record<ProjectId, Project> = {
   strata: {
     id: 'strata', theme: 'amethyst', scene: 'strata', index: '04',
     name: 'RustingStrata', stem: 'Strata',
-    kicker: 'LLM inference / CUDA / Vulkan',
-    short: 'A pure-Rust inference engine for Qwen GGUF models, Qwen3 to Qwen3.8, that splits MoE experts between GPU and CPU, on CUDA or Vulkan.',
-    lede: 'Run Qwen3.6-35B-A3B on a 12 GB GPU and decode 1.7× faster than llama.cpp. Experts that do not fit in VRAM run on the CPU alongside the GPU, and their placement adapts to the routing it sees. No C++, no ggml — CUDA kernels compile at run time, and the same kernels run on Vulkan. DeepSeek-V4.1-Flash and GLM-5.3-Flash load too.',
+    kicker: 'LLM inference / CPU / CUDA / Vulkan',
+    short: 'Run GGUF models locally, from Kaze-T1 to Qwen4.',
+    lede: 'Chat with Kaze-T1 on your CPU or run larger models across the CPU and GPU. When a mixture-of-experts model exceeds GPU memory, Strata runs the remaining experts on the CPU in parallel.',
     stats: [
-      { value: '113', label: 'tok/s decode after 4K (llama.cpp: 66.5)' },
-      { value: '160', label: 'tok/s decode with MTP drafts, at best' },
+      { value: '113.4', label: 'tok/s decode after 4K (llama.cpp: 66.5)' },
+      { value: '11.7', unit: 'GiB', label: 'Model file size' },
       { value: '2,216', label: 'tok/s prefill at 4K (llama.cpp: ~2,236)' },
     ],
-    statsFoot: 'Qwen3.6-35B-A3B Q2_K_XL (11.7 GiB) on an RTX 3060 12 GB + Ryzen 5 7600X, CUDA backend; llama.cpp tuned for the same file.',
+    statsFoot: 'Qwen3.6-35B-A3B UD-Q2_K_XL on an RTX 3060 12 GB + Ryzen 5 7600X, CUDA backend, llama.cpp tuned for the same file.',
     tags: ['Hybrid CPU/GPU MoE', 'CUDA and Vulkan backends', 'MTP speculative decoding', 'OpenAI and Anthropic compatible server', 'Image input'],
-    code: { lang: 'bash', title: 'run', text: '$ cargo build --release\n$ rustingstrata calibrate --model $M\n$ rustingstrata chat --model $M --gpu\n$ rustingstrata serve --model $M --gpu --addr 127.0.0.1:8080', hl: [3] },
+    code: { lang: 'bash', title: 'Kaze-T1 · CPU', text: 'M=Kaze-T1-10M-A7M-chat-F32.gguf\nrustingstrata check --model "$M"\nrustingstrata chat --model "$M" --temp 0', hl: [3] },
     repo: GH + 'RustingStrata',
   },
   rpu: {
     id: 'rpu', theme: 'phosphor', scene: 'rpu', index: '05',
     name: 'RustingPU', stem: 'PU',
     kicker: 'AI accelerator / SystemVerilog / Verilator',
-    short: 'An INT8 systolic-array accelerator in SystemVerilog, driven from Rust and checked bit for bit.',
-    lede: 'A complete AI accelerator, from the processing element to the DMA and the Rust driver. An N×N INT8 systolic array runs a RustingBrain network, and every result is checked bit for bit against a software reference. Simulated in Verilator today; a Tang Mega 60K FPGA is next.',
+    short: 'Simulate an INT8 accelerator in Verilator with a Rust driver.',
+    lede: 'Follow a RustingBrain network from training to a simulated chip. The systolic array multiplies INT8 matrices, and the Rust driver checks the output bit for bit against the CPU reference.',
     stats: [
       { value: '97.25%', label: 'MNIST accuracy, equal to host int8' },
       { value: '98.50%', label: 'Array utilization at 8×8' },
@@ -94,25 +99,9 @@ export const PROJECTS: Record<ProjectId, Project> = {
     code: { lang: 'rust', title: 'src/main.rs', text: 'use rusting_pu::{quant, Rpu, TILE};\n\nlet mut rpu = Rpu::new()?;\nlet c = rpu.run_tile_i8(&a, &b)?;\nassert_eq!(c, quant::matmul_nt_i8(&a, &b, TILE, TILE, TILE));\nprintln!("{} cycles", rpu.cycles());', hl: [4] },
     repo: GH + 'RustingPU',
   },
-  runner: {
-    id: 'runner', theme: 'tourmaline', scene: 'runner', index: '06',
-    name: 'RustingRunner', stem: 'Runner',
-    kicker: 'Model runner / Image to 3D / Rust',
-    short: 'Runs released Rusting models in Rust, on RustingBrain. One model so far: Kaze-3D-v0.1, one image in, one mesh out.',
-    lede: 'Run released Rusting models from one Rust binary: inference only, on RustingBrain, no Python. One model so far, Kaze-3D-v0.1: one image in, one mesh (GLB) out, on an NVIDIA card or the CPU. It is an early release, geometry only: it gets the rough shape and size of an object, misses detail and exact proportions, and makes no texture and no colour.',
-    stats: [
-      { value: '4', unit: 's', label: 'Per mesh on an RTX 3060, weight loading included' },
-      { value: '2.1', unit: 'GiB', label: 'Card memory, about' },
-      { value: '103M', label: 'Parameter flow transformer' },
-    ],
-    statsFoot: 'Kaze-3D-v0.1 on an RTX 3060; 46 s on the CPU alone (Ryzen 5 7600X). Early release, geometry only: F@0.02 of 0.215 on 64 held-out objects, against our target of 0.55.',
-    tags: ['Image to GLB mesh', 'CUDA or CPU', 'No Python', 'Apache-2.0 weights', '112,364 CC-BY and CC0 training objects'],
-    code: { lang: 'bash', title: 'run', text: '$ cargo build --release --features cuda\n$ rusting-runner 3d --weights Kaze-3D-v0.1 \\\n    --image my-object.png --out my-object.glb --cuda 0', hl: [2, 3] },
-    repo: GH + 'RustingRunner',
-  },
 };
 
-export const IDS: ProjectId[] = ['engine', 'brain', 'shader', 'strata', 'rpu', 'runner'];
+export const IDS: ProjectId[] = ['engine', 'brain', 'shader', 'strata', 'rpu'];
 
 /** RustingScience: posts on the site, written in their own repository. Not a project, so no theme of its own. */
 export const SCIENCE = {

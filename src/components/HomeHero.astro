@@ -4,27 +4,38 @@ import Scene from './Scene.astro';
 import SiteHeader from './SiteHeader.astro';
 import Button from './Button.astro';
 import ProjectTile from './ProjectTile.astro';
-import { IDS, u } from '../data/projects';
+import Icon from './Icon.astro';
+import { IDS, KAZE } from '../data/projects';
 interface Props { active?: string; still?: boolean }
 const { active, still } = Astro.props;
 ---
 <section class="gr-root gr-hero" data-theme="copper">
   <div class="gr-grid-bg"></div>
-  <Scene kind="forge" still={still} focusX={0.74} focusY={0.37} fill={0.00185} />
+  <Scene kind="forge" still={still} focusX={0.74} focusY={0.315} fill={0.00165} />
   <div class="gr-hero-shade"></div>
   <SiteHeader clear active={active} />
   <div class="gr-container gr-hero-body">
     <span class="gr-kicker">Rust / GPU / Creative tools</span>
     <h1 class="gr-hero-title">Rusting<b>Studio</b></h1>
-    <p class="gr-hero-tagline">Engines, intelligence, and graphics.</p>
-    <p class="gr-hero-lede">We explore how Rust and GPU computing can reshape game engines, machine learning, and real-time graphics.</p>
+    <p class="gr-hero-tagline">Game engines, graphics and machine learning.</p>
+    <p class="gr-hero-lede">We build tools in Rust to simulate worlds, train neural networks and run language models on desktop hardware.</p>
     <div class="gr-hero-cta">
       <Button size="lg" arrow href="#projects">Explore the projects</Button>
-      <Button size="lg" variant="secondary" icon="book" href={u('/engine/docs/')}>Read the docs</Button>
+      <Button size="lg" variant="secondary" arrow href="#strata">Run Kaze-T1</Button>
     </div>
-    <div class="gr-hero-motto">BUILD. MEASURE. CREATE.</div>
   </div>
   <div class="gr-container gr-hero-index" id="projects">
     {IDS.map((id) => <ProjectTile project={id} still={still} />)}
+    <a class="gr-tile" data-theme="amethyst" href={KAZE.url}>
+      <svg class="kaze-waves" aria-hidden="true" viewBox="0 0 400 160" fill="none" stroke="currentColor">
+        {Array.from({ length: 22 }, (_, i) => (
+          <path d={`M-10 ${88+i*2} C100 ${-80+i*9} 130 ${222-i*7} 240 ${80-i*2} S350 ${90+i*4} 420 ${18+i*5}`} />
+        ))}
+      </svg>
+      <div class="gr-tile-top"><em>Model release</em><span>GGUF</span></div>
+      <div class="gr-tile-name">{KAZE.name}</div>
+      <p class="gr-tile-desc">Our English chat model runs on CPU with RustingStrata. Get it on Hugging Face.</p>
+      <Icon name="arrowUpRight" class="gr-tile-go" />
+    </a>
   </div>
 </section>
