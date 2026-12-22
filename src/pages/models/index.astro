@@ -1,0 +1,52 @@
+---
+import Base from '../../layouts/Base.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import Button from '../../components/Button.astro';
+import Icon from '../../components/Icon.astro';
+import { modelsByDate, modelHref } from '../../lib/content';
+
+const models = await modelsByDate();
+const summaries: Record<string, string> = {
+  'Kaze-T1-10M-A7M': 'An experimental model for short English conversations. Run it on a CPU with RustingStrata.',
+  'Kaze-3D-v0.2': 'Generate an untextured mesh from one image. A DINOv2 encoder improves shape accuracy over v0.1.',
+  'Kaze-3D-v0.1': 'Our first image-to-3D release captures an object’s rough shape and size from a single view.',
+};
+---
+<Base title="Models" description="Explore RustingStudio model cards, example outputs, benchmarks and downloadable weights.">
+  <SiteHeader active="Models" />
+  <main id="main" class="gr-root gr-section">
+    <div class="gr-container">
+      <span class="gr-kicker">RustingStudio / Hugging Face</span>
+      <div class="heading">
+        <h1 class="gr-section-h">Models</h1>
+        <Button variant="secondary" arrow="external" href="https://huggingface.co/rusting-studio">Hugging Face</Button>
+      </div>
+      <div class="gr-cards">
+        {models.map(m => (
+          <a class="gr-card" href={modelHref(m)} data-theme={m.data.pipeline_tag === 'image-to-3d' ? 'cobalt' : 'amethyst'}>
+            <small>{m.data.pipeline_tag.replaceAll('-', ' ')}</small>
+            <h2>{m.data.name}</h2>
+            <p>{summaries[m.data.name] ?? m.data.tags.join(' · ')}</p>
+            <div class="license">{m.data.license}</div>
+            <div class="open">Read model card <Icon name="arrowRight" /></div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </main>
+  <SiteFooter />
+</Base>
+<style>
+  main { min-height: 65vh; }
+  .heading, .open { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  .heading { margin: var(--space-4) 0 var(--space-12); gap: var(--space-4); }
+  h1.gr-section-h { font-size: clamp(44px, 6vw, 72px); line-height: 1; margin: 0; }
+  .gr-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+  .gr-card { gap: var(--space-4); border-bottom: 2px solid var(--accent-line); }
+  .gr-card:hover { border-color: var(--accent); }
+  h2 { font: 700 26px/1.2 var(--font-display); margin: 0; color: var(--ink); }
+  .gr-card p { font-size: 16px; line-height: 26px; -webkit-line-clamp: unset; }
+  .license { margin-top: auto; font: 13px var(--font-mono); color: var(--ink-muted); }
+  .open { border-top: 1px solid var(--line-300); padding-top: var(--space-4); color: var(--accent); }
+</style>

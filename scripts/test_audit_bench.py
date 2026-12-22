@@ -1,7 +1,7 @@
-# Check public/audit/bench.py against a fake streaming server with known speeds.
+# Check scripts/audit/bench.py against a fake streaming server with known speeds.
 # Usage: python3 -I scripts/test_audit_bench.py
 import importlib.util, json, pathlib, sys, threading, time
-sys.dont_write_bytecode = True  # keep __pycache__ out of public/
+sys.dont_write_bytecode = True  # keep __pycache__ out of scripts/
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PREFILL_S, TOKEN_S, N_IN = 0.05, 0.01, 100  # fake server: 2000 tok/s prefill, 100 tok/s decode
@@ -25,7 +25,7 @@ class Fake(BaseHTTPRequestHandler):
         self.wfile.write(b"data: " + json.dumps({"choices": [], "usage": usage}).encode() + b"\n\ndata: [DONE]\n\n")
 
 
-spec = importlib.util.spec_from_file_location("bench", pathlib.Path(__file__).parent.parent / "public/audit/bench.py")
+spec = importlib.util.spec_from_file_location("bench", pathlib.Path(__file__).parent.parent / "scripts/audit/bench.py")
 bench = importlib.util.module_from_spec(spec); spec.loader.exec_module(bench)
 srv = ThreadingHTTPServer(("127.0.0.1", 0), Fake)
 threading.Thread(target=srv.serve_forever, daemon=True).start()

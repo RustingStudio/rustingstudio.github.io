@@ -10,15 +10,15 @@ const pr = project && PROJECTS[project];
 const items: [string, string][] = [
   ['Projects', u('/#projects')],
   ['Docs', u(`/${project ?? 'engine'}/docs/`)],
+  ['Models', u('/models/')],
   ['Science', u('/science/')],
   ['Team', u('/team/')],
-  ['Audit', u('/audit/')],
+  // To restore Audit, rename _audit.astro and move scripts/audit back to public/.
+  // ['Audit', u('/audit/')],
   ['Community', u('/#community')],
 ];
 if (!project || (await pagesOf(project, 'tutorials')).length) {
   items.splice(2, 0, ['Tutorials', u(`/${project ?? 'brain'}/tutorials/`)]);
-} else if (project === 'strata') {
-  items.splice(2, 0, ['Models', u('/strata/docs/models/')]);
 }
 ---
 <header class:list={['gr-header', clear && 'is-clear']} data-theme={pr?.theme}>

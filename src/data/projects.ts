@@ -13,11 +13,6 @@ export interface Project {
 
 export const GH = 'https://github.com/RustingStudio/';
 
-export const KAZE = {
-  name: 'Kaze-T1-10M-A7M',
-  url: 'https://huggingface.co/rusting-studio/Kaze-T1-10M-A7M',
-};
-
 export const PROJECTS: Record<ProjectId, Project> = {
   engine: {
     id: 'engine', theme: 'copper', scene: 'engine', index: '01',
@@ -70,9 +65,9 @@ export const PROJECTS: Record<ProjectId, Project> = {
   strata: {
     id: 'strata', theme: 'amethyst', scene: 'strata', index: '04',
     name: 'RustingStrata', stem: 'Strata',
-    kicker: 'LLM inference / CPU / CUDA / Vulkan',
-    short: 'Run GGUF models locally, from Kaze-T1 to Qwen4.',
-    lede: 'Chat with Kaze-T1 on your CPU or run larger models across the CPU and GPU. When a mixture-of-experts model exceeds GPU memory, Strata runs the remaining experts on the CPU in parallel.',
+    kicker: 'MoE inference / CUDA / Vulkan',
+    short: 'Run large mixture-of-experts models that exceed GPU memory.',
+    lede: 'Run a 35B mixture-of-experts model on a 12 GB GPU. RustingStrata keeps frequently used experts in VRAM and runs the rest on the CPU in parallel. The server adjusts placement as it learns which experts each reply uses.',
     stats: [
       { value: '113.4', label: 'tok/s decode after 4K (llama.cpp: 66.5)' },
       { value: '11.7', unit: 'GiB', label: 'Model file size' },
@@ -80,7 +75,7 @@ export const PROJECTS: Record<ProjectId, Project> = {
     ],
     statsFoot: 'Qwen3.6-35B-A3B UD-Q2_K_XL on an RTX 3060 12 GB + Ryzen 5 7600X, CUDA backend, llama.cpp tuned for the same file.',
     tags: ['Hybrid CPU/GPU MoE', 'CUDA and Vulkan backends', 'MTP speculative decoding', 'OpenAI and Anthropic compatible server', 'Image input'],
-    code: { lang: 'bash', title: 'Kaze-T1 · CPU', text: 'M=Kaze-T1-10M-A7M-chat-F32.gguf\nrustingstrata check --model "$M"\nrustingstrata chat --model "$M" --temp 0', hl: [3] },
+    code: { lang: 'bash', title: 'Qwen3.6 · hybrid inference', text: 'M=Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf\nrustingstrata calibrate --model "$M"\nrustingstrata chat --model "$M" --gpu', hl: [3] },
     repo: GH + 'RustingStrata',
   },
   rpu: {

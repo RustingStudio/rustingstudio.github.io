@@ -5,7 +5,7 @@ import StatRow from './StatRow.astro';
 import Tag from './Tag.astro';
 import Button from './Button.astro';
 import CodeBlock from './CodeBlock.astro';
-import { PROJECTS, IDS, KAZE, u, type ProjectId } from '../data/projects';
+import { PROJECTS, IDS, u, type ProjectId } from '../data/projects';
 interface Props { project: ProjectId; align?: 'left' | 'right'; code?: boolean; still?: boolean; heading?: 'h1' | 'h2' }
 const { project, align, code = true, still, heading: H = 'h2' } = Astro.props;
 const pr = PROJECTS[project];
@@ -21,15 +21,12 @@ const right = align === 'right';
       <span class="gr-kicker">{pr.kicker}</span>
       <H class="gr-panel-name">{pr.name.split(pr.stem)[0]}<b>{pr.stem}</b></H>
       <p class="gr-panel-lede">{pr.lede}</p>
-      {project === 'strata' && (
-        <p class="gr-release">Download the <a href={KAZE.url}>{KAZE.name} F32 Chat GGUF</a> and run the example from your download folder. Use a Strata build that supports 32,768 positions.</p>
-      )}
       <StatRow stats={pr.stats} foot={pr.statsFoot} />
       <div class="gr-panel-tags">{pr.tags.map((t) => <Tag tone="accent">{t}</Tag>)}</div>
       <div class="gr-panel-cta">
         <Button arrow href={u(`/${pr.id}/docs/`)}>Read the docs</Button>
         {project === 'strata' ? (
-          <Button variant="secondary" arrow="external" href={KAZE.url}>Get Kaze-T1</Button>
+          <Button variant="secondary" arrow href={u('/strata/docs/benchmarks/')}>Benchmarks</Button>
         ) : tutorials.length > 0 && (
           <Button variant="secondary" icon="path" href={u(`/${pr.id}/tutorials/`)}>Tutorials</Button>
         )}
@@ -43,8 +40,3 @@ const right = align === 'right';
     )}
   </div>
 </section>
-
-<style>
-  .gr-release { margin: var(--space-4) 0 0; color: var(--ink-soft); line-height: 1.6; }
-  .gr-release a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-</style>

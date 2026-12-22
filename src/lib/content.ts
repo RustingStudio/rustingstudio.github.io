@@ -41,3 +41,7 @@ export function postGroups(posts: Post[], active?: Post) {
   }
   return [{ title: 'Science', links: [{ label: 'All posts', href: u('/science/'), active: !active }] }, ...[...years].map(([title, links]) => ({ title, links }))];
 }
+
+export type Model = CollectionEntry<'models'>;
+export const modelsByDate = async () => (await getCollection('models')).sort((a, b) => b.data.created.valueOf() - a.data.created.valueOf());
+export const modelHref = (m: Model) => u(`/models/${m.id}/`);

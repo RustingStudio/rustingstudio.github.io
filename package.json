@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "build": "astro build && pagefind --site dist",
     "preview": "astro preview",
+    "sync-models": "node scripts/sync-models.mjs",
     "sync-content": "node scripts/sync-content.mjs"
   },
   "dependencies": {

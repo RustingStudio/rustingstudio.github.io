@@ -31,4 +31,16 @@ const posts = defineCollection({
   }),
 });
 
-export const collections = { pages, posts };
+const models = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/models' }),
+  schema: z.object({
+    name: z.string(),
+    source: z.string().url(),
+    created: z.coerce.date(),
+    pipeline_tag: z.string(),
+    license: z.string(),
+    tags: z.array(z.string()).default([]),
+  }),
+});
+
+export const collections = { pages, posts, models };

@@ -5,7 +5,7 @@ import SiteHeader from './SiteHeader.astro';
 import Button from './Button.astro';
 import ProjectTile from './ProjectTile.astro';
 import Icon from './Icon.astro';
-import { IDS, KAZE } from '../data/projects';
+import { IDS, u } from '../data/projects';
 interface Props { active?: string; still?: boolean }
 const { active, still } = Astro.props;
 ---
@@ -21,20 +21,20 @@ const { active, still } = Astro.props;
     <p class="gr-hero-lede">We build tools in Rust to simulate worlds, train neural networks and run language models on desktop hardware.</p>
     <div class="gr-hero-cta">
       <Button size="lg" arrow href="#projects">Explore the projects</Button>
-      <Button size="lg" variant="secondary" arrow href="#strata">Run Kaze-T1</Button>
+      <Button size="lg" variant="secondary" arrow href={u('/models/')}>Browse models</Button>
     </div>
   </div>
   <div class="gr-container gr-hero-index" id="projects">
     {IDS.map((id) => <ProjectTile project={id} still={still} />)}
-    <a class="gr-tile" data-theme="amethyst" href={KAZE.url}>
+    <a class="gr-tile" data-theme="amethyst" href={u('/models/')}>
       <svg class="kaze-waves" aria-hidden="true" viewBox="0 0 400 160" fill="none" stroke="currentColor">
         {Array.from({ length: 22 }, (_, i) => (
           <path d={`M-10 ${88+i*2} C100 ${-80+i*9} 130 ${222-i*7} 240 ${80-i*2} S350 ${90+i*4} 420 ${18+i*5}`} />
         ))}
       </svg>
-      <div class="gr-tile-top"><em>Model release</em><span>GGUF</span></div>
-      <div class="gr-tile-name">{KAZE.name}</div>
-      <p class="gr-tile-desc">Our English chat model runs on CPU with RustingStrata. Get it on Hugging Face.</p>
+      <div class="gr-tile-top"><em>Models</em><span>Hugging Face</span></div>
+      <div class="gr-tile-name">Kaze</div>
+      <p class="gr-tile-desc">Explore our language and image-to-3D models, benchmarks and weights.</p>
       <Icon name="arrowUpRight" class="gr-tile-go" />
     </a>
   </div>
