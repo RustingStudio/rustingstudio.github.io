@@ -511,84 +511,106 @@ function makeStrata(opt: SceneOptions): Draw {
   };
 }
 
-/* A and B meet on the diagonal. The lower strip in each PE is its shadow
-   register, independent of the live accumulator printed above it. */
+/* Orthographic view from above the +row, +column corner. Both axes
+   approach the viewer, so drawing in increasing row/column order keeps
+   the front faces in front, even when adjacent sums differ sharply. */
 function makeRpu(): Draw {
-  const step = 44, board = N * step;
+  const pitch = 40, half = 15, middle = (N - 1) / 2;
   return (ctx, t, W, H, col, par, opt) => {
-    const compact = opt.interactive === false;
-    const stacked = W <= 960;
-    const scale = compact ? Math.min(W * .72, H * .99) / 460 :
-      Math.min(stacked ? W * .94 : W * .43, H * (stacked ? .96 : .56)) / 460;
+    const compact = opt.interactive === false, stacked = W <= 960;
+    const scale = compact ? Math.min(W * .8 / 460, H / 455) :
+      Math.min(W * (stacked ? .93 : .43) / 460, H * (stacked ? .91 : .54) / 370);
     const x = W * (stacked ? .5 : opt.focusX ?? .7);
-    const y = H * (compact ? .44 : stacked ? .49 : .32);
+    const y = H * (compact ? .47 : stacked ? .5 : .31);
+    // Keep both visible sides facing the camera throughout the parallax range.
+    const yaw = .74 + Math.sin(t * .28) * .1 + par.x * .27;
+    const elevation = .76 - par.y * .21;
+    const up = Math.cos(elevation), down = Math.sin(elevation);
+    const a = Math.cos(yaw), b = Math.sin(yaw);
     const clock = t * 5 + 10, cycle = Math.floor(clock), f = clock - cycle;
-    const state = rpuState(cycle);
-    const bg = rgba(col.bg, 1), lime = rgba(col.accent, 1), ice = rgba(col.hot, 1), ink = rgba(col.ink, 1);
-    const glow = ctx.createRadialGradient(x, y, 0, x, y, 310 * scale);
-    glow.addColorStop(0, rgba(col.accent, .17));
+    const state = rpuState(cycle), next = rpuState(cycle + 1);
+    const ease = f * f * (3 - 2 * f);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 300);
+    glow.addColorStop(0, rgba(col.accent, .2));
     glow.addColorStop(1, rgba(col.accent, 0));
     ctx.fillStyle = glow;
-    ctx.fillRect(x - 310 * scale, y - 310 * scale, 620 * scale, 620 * scale);
+    ctx.fillRect(-300, -300, 600, 600);
+    ctx.translate(0, 14);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(.85, .65 / scale);
+
+    // Input pulses travel along the same two projected axes as the array.
     ctx.save();
-    ctx.translate(x + par.x * 12, y + par.y * 8);
-    ctx.scale(scale, scale);
-    ctx.translate(-155, -170);
-    ctx.font = '500 15px "JetBrains Mono", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const label = (text: string, x: number, y: number, color: string) => {
-      if (compact) return;
-      ctx.fillStyle = color;
-      ctx.fillText(text, x, y);
-    };
-    ctx.fillStyle = rgba(col.bg, .96);
-    ctx.fillRect(-6, -6, board + 12, board + 12);
-    ctx.strokeStyle = rgba(col.accent, .48);
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-6, -6, board + 12, board + 12);
-    label('B ↓', -32, -34, ice);
-    label('A →', -32, -8, lime);
+    ctx.transform(a, b * down, -b, a * down, 0, 0);
     for (let i = 0; i < N; i++) {
-      const pos = (i + .5) * step;
-      label(String(state.input(i, 'a')), -34, pos, lime);
-      label(String(state.input(i, 'b')), pos, -32, ice);
-      ctx.fillStyle = rgba(col.accent, .24);
-      ctx.fillRect(-21, pos - 1, board + 21, 2);
-      ctx.fillStyle = rgba(col.hot, .24);
-      ctx.fillRect(pos - 1, -21, 2, board + 21);
-      for (let j = 0; j < N; j++) {
-        const u = j * step, v = i * step;
-        const k = (state.phase - i - j + K) % K;
-        const wave = Math.max(0, 1 - (k + f) / 5);
-        const sum = state.sum(i, j), shadow = state.shadow(i, j);
-        ctx.fillStyle = rgba(col.deep, .68);
-        ctx.fillRect(u + 3, v + 6, 38, 36);
-        ctx.fillStyle = bg;
-        ctx.fillRect(u + 3, v + 3, 38, 36);
-        ctx.fillStyle = rgba(col.accent, .09 + Math.min(.38, Math.abs(sum) / 540) + wave * .42);
-        ctx.fillRect(u + 3, v + 3, 38, 36);
-        ctx.strokeStyle = rgba(col.accent, .32 + wave * .65);
-        ctx.strokeRect(u + 3, v + 3, 38, 36);
-        label(String(sum), u + 22, v + 19, wave > .65 ? rgba(col.bg, 1) : ink);
-        if (shadow !== null) {
-          ctx.fillStyle = ice;
-          ctx.fillRect(u + 6, v + 33, 6 + Math.min(20, Math.abs(shadow) / 10), 3);
-        }
-        // Opposing ports carry a new operand into each PE every clock.
-        ctx.fillStyle = lime;
-        ctx.fillRect(u - 6 + f * 9, v + 20, 4, 4);
-        ctx.fillStyle = ice;
-        ctx.fillRect(u + 20, v - 6 + f * 9, 4, 4);
-      }
+      const lane = (i - middle) * pitch;
+      ctx.fillStyle = rgba(col.accent, .28);
+      ctx.fillRect(-204, lane - 1, 362, 2);
+      ctx.fillRect(lane - 1, -204, 2, 362);
+      const pulse = -201 + f * pitch;
+      ctx.fillStyle = rgba(col.accent, .48 + Math.abs(state.input(i, 'a')) * .06);
+      ctx.fillRect(pulse, lane - 2, 8, 4);
+      ctx.fillStyle = rgba(col.hot, .5 + Math.abs(state.input(i, 'b')) * .08);
+      ctx.fillRect(lane - 2, pulse, 4, 8);
       if (state.outputRow >= 0) {
-        ctx.fillStyle = ice;
-        ctx.fillRect(pos - 2, board + 6 + f * 11, 4, 5);
-        label(String(state.shadow(N - 1, i)), pos, board + 32, ice);
+        ctx.fillStyle = rgba(col.hot, .32);
+        ctx.fillRect(lane - 1, 155, 2, 48);
+        ctx.fillStyle = rgba(col.hot, 1 - f * .6);
+        ctx.fillRect(lane - 3, 155 + f * pitch, 6, 8);
       }
     }
-    if (state.outputRow >= 0) label('C' + state.outputRow, -32, board + 32, ice);
-    else label('INT8 × INT8 → INT32', board / 2, board + 32, lime);
+    ctx.restore();
+
+    const dx = half * (a + b), dy = half * (a - b);
+    const front = dx * down, side = dy * down;
+    const top = new Path2D();
+    top.moveTo(-dy, -front);
+    top.lineTo(dx, -side);
+    top.lineTo(dy, front);
+    top.lineTo(-dx, side);
+    top.closePath();
+    const edge = rgba(col.accent, .54), ice = rgba(col.hot, .96);
+    const left = rgba(mix(col.bg, col.accent, .31), 1);
+    const right = rgba(mix(col.bg, col.accent, .15), 1);
+    const height = (sum: number) => 10 + Math.min(42, Math.abs(sum) * .2);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const u = pitch * (j - middle), v = pitch * (i - middle);
+      const h0 = height(state.sum(i, j)), h1 = height(next.sum(i, j));
+      const h = (h0 + (h1 - h0) * ease) * up;
+      const k = (state.phase - i - j + K) % K;
+      const wave = Math.max(0, 1 - (k + f) / 4);
+      ctx.save();
+      ctx.translate(a * u - b * v, down * (b * u + a * v));
+      ctx.strokeStyle = edge;
+      // Only the two near walls are visible. The top cap covers their seams.
+      ctx.beginPath();
+      ctx.moveTo(-dx, side - h); ctx.lineTo(-dx, side);
+      ctx.lineTo(dy, front); ctx.lineTo(dy, front - h); ctx.closePath();
+      ctx.fillStyle = left; ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(dx, -side - h); ctx.lineTo(dx, -side);
+      ctx.lineTo(dy, front); ctx.lineTo(dy, front - h); ctx.closePath();
+      ctx.fillStyle = right; ctx.fill(); ctx.stroke();
+      ctx.translate(0, -h);
+      const lit = mix(col.bg, col.accent, .45 + h * .009);
+      ctx.fillStyle = rgba(mix(lit, col.hot, wave), 1);
+      ctx.fill(top); ctx.stroke(top);
+      const shadow = state.shadow(i, j);
+      if (shadow !== null) {
+        const length = .22 + Math.min(.58, Math.abs(shadow) / 340);
+        ctx.strokeStyle = ice;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(dy, front + 4);
+        ctx.lineTo(dy + (dx - dy) * length, front + 4 - (front + side) * length);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     ctx.restore();
   };
 }
