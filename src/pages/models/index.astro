@@ -8,7 +8,8 @@ import { modelsByDate, modelHref } from '../../lib/content';
 
 const models = await modelsByDate();
 const summaries: Record<string, string> = {
-  'Kaze-T1-10M-A7M': 'An experimental model for short English conversations. Run it on a CPU with RustingStrata.',
+  'SparkV1.1-50M-A36M': 'Our 50M language model pilot. Compare its results with Spark V1 on the same 3,000 questions.',
+  'SparkV1-10M-A7M': 'An experimental model for short English conversations. Run it on a CPU with RustingStrata.',
   'Kaze-3D-v0.2': 'Generate an untextured mesh from one image. A DINOv2 encoder improves shape accuracy over v0.1.',
   'Kaze-3D-v0.1': 'Our first image-to-3D release captures an object’s rough shape and size from a single view.',
 };
@@ -28,7 +29,7 @@ const summaries: Record<string, string> = {
             <small>{m.data.pipeline_tag.replaceAll('-', ' ')}</small>
             <h2>{m.data.name}</h2>
             <p>{summaries[m.data.name] ?? m.data.tags.join(' · ')}</p>
-            <div class="license">{m.data.license}</div>
+            {m.data.license && <div class="license">{m.data.license}</div>}
             <div class="open">Read model card <Icon name="arrowRight" /></div>
           </a>
         ))}

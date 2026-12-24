@@ -26,9 +26,9 @@ const groups = [{ title: 'Model cards', links: [
     crumbs={['Models', 'Model card']} groups={groups} toc={headings.filter(h => h.depth === 2 || h.depth === 3)}>
     <Fragment slot="meta">
       <Tag tone="accent">{pipeline_tag}</Tag>
-      <Tag outline>{license}</Tag>
+      {license && <Tag outline>{license}</Tag>}
       <a class="gr-tag gr-tag-outline" href={source}>Hugging Face <Icon name="arrowUpRight" /></a>
-      <a class="gr-tag gr-tag-outline" href={source + '/tree/main'}>Files and weights <Icon name="arrowUpRight" /></a>
+      <a class="gr-tag gr-tag-outline" href={source + '/tree/main'}>Files <Icon name="arrowUpRight" /></a>
     </Fragment>
     <div class="tags">{tags.filter(t => t !== pipeline_tag).map(t => <Tag outline>{t}</Tag>)}</div>
     <Content />

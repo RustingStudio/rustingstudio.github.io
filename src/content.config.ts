@@ -38,7 +38,7 @@ const models = defineCollection({
     source: z.string().url(),
     created: z.coerce.date(),
     pipeline_tag: z.string(),
-    license: z.string(),
+    license: z.string().optional(),
     tags: z.array(z.string()).default([]),
   }),
 });

@@ -18,6 +18,7 @@ export default defineConfig({
   site: process.env.SITE_URL || 'https://rustingstudio.com',
   base,
   trailingSlash: 'always',
+  redirects: { '/models/kaze-t1-10m-a7m/': '/models/sparkv1-10m-a7m/' },
   markdown: {
     shikiConfig: { theme, transformers: [grCode()] },
     rehypePlugins: [rehypeBaseLinks],
