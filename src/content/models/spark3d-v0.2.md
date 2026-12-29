@@ -1,6 +1,6 @@
 ---
-name: "Kaze-3D-v0.2"
-source: https://huggingface.co/rusting-studio/Kaze-3D-v0.2
+name: "Spark3D-v0.2"
+source: https://huggingface.co/rusting-studio/Spark3D-v0.2
 created: 2026-11-25T15:06:57.000Z
 license: apache-2.0
 pipeline_tag: image-to-3d
@@ -17,13 +17,13 @@ anywhere, in training or in use.
 - runs on the CPU too
 - Apache-2.0 weights, trained only on CC-BY and CC0 data
 
-![Eight held-out objects: input image, true shape, Kaze output](https://huggingface.co/rusting-studio/Kaze-3D-v0.2/resolve/09663bdd3ccb8978e6832160415524fc42f8659b/examples.png)
+![Eight held-out objects: input image, true shape, Spark3D output](https://huggingface.co/rusting-studio/Spark3D-v0.2/resolve/7622fa879a37c4d61c6d343cc82b342cbfd29706/examples.png)
 
-*Objects the model never saw: input image, true shape, Kaze's output. Chosen
+*Objects the model never saw: input image, true shape, Spark3D's output. Chosen
 to show the range: the top four rows are among its best results of 64, the
 next two are above average, the last two are a typical and a weak one.*
 
-> **Still an early model.** Kaze v0.2 gets the shape and size of most
+> **Still an early model.** Spark3D v0.2 gets the shape and size of most
 > everyday objects right, and boxes, shoes and bowls often closely. It
 > smooths sharp edges, misses small detail, and does badly on animals and
 > figurines. It makes geometry only: no texture, no colour. See
@@ -40,7 +40,7 @@ next two are above average, the last two are a typical and a weak one.*
 
 ## Release notes
 
-The original inference tool is no longer supported. See the [archived setup instructions](https://huggingface.co/rusting-studio/Kaze-3D-v0.2#quick-start) for this release.
+The original inference tool is no longer supported. See the [archived setup instructions](https://huggingface.co/rusting-studio/Spark3D-v0.2#quick-start) for this release.
 
 ## What to expect
 

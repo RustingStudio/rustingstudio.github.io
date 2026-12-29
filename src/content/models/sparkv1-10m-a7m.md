@@ -41,7 +41,7 @@ SparkV1 answered **144 more questions correctly than FineWeb 10M Base** (40.30% 
 
 LFM2-350M scored **40.57%**, eight answers ahead of Spark. Of the 870 questions where only one model was right, Spark got 431 and LFM2 got 439. That small overall gap gives neither model a clear lead on this sample.
 
-![Transformer parameters, mean accuracy and estimated pretraining compute. SparkV1 Chat (9.21M) 40.3%, 104.5 PFLOP; FineWeb 10M Base (10.10M) 35.5%, 12.1 PFLOP; Pythia 14M (14.07M) 36.4%, 13,700 PFLOP; Pythia 31M (30.49M) 38.1%, 31,700 PFLOP; Pythia 70M (70.43M) 40.1%, 80,400 PFLOP; GPT-2 (124.44M) 42.3%, unknown; SmolLM2 135M (134.52M) 49.3%, 1,610,000 PFLOP; SmolLM2 135M Instruct (134.52M) 44.0%, 1,610,000 PFLOP; LFM2-350M (354.48M) 40.6%, 21,300,000 PFLOP; Qwen2.5 0.5B Instruct (494.03M) 52.4%, unknown.](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/c70025be317cb6917c977443cf28b220f76204bd/accuracy-size.png)
+![Transformer parameters, mean accuracy and estimated pretraining compute. SparkV1 Chat (9.21M) 40.3%, 104.5 PFLOP; FineWeb 10M Base (10.10M) 35.5%, 12.1 PFLOP; Pythia 14M (14.07M) 36.4%, 13,700 PFLOP; Pythia 31M (30.49M) 38.1%, 31,700 PFLOP; Pythia 70M (70.43M) 40.1%, 80,400 PFLOP; GPT-2 (124.44M) 42.3%, unknown; SmolLM2 135M (134.52M) 49.3%, 1,610,000 PFLOP; SmolLM2 135M Instruct (134.52M) 44.0%, 1,610,000 PFLOP; LFM2-350M (354.48M) 40.6%, 21,300,000 PFLOP; Qwen2.5 0.5B Instruct (494.03M) 52.4%, unknown.](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/2079a7210258f7deaac7f48acaf5a32cfd99037e/accuracy-size.png)
 
 **How to read the chart.** Green highlights the direction of higher accuracy and fewer parameters. Circle radius grows logarithmically with estimated pretraining compute. Diamonds mark unknown budgets.
 
@@ -61,7 +61,7 @@ The 10M and A7M labels round the transformer size and active parameter count. Th
 - **Mixture of Experts.** Each loop block uses a shared expert and selects two of eight routed experts per token.
 - **Context and memory.** Local attention, global latent attention and recurrent state process the conversation. Eight hashed tables supply learned patterns from pairs and triples of tokens. The tokenizer has 8,192 entries.
 
-![SparkV1 Chat architecture showing the shared loop, routed experts and n-gram memory](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/c70025be317cb6917c977443cf28b220f76204bd/architecture.png)
+![SparkV1 Chat architecture showing the shared loop, routed experts and n-gram memory](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/resolve/2079a7210258f7deaac7f48acaf5a32cfd99037e/architecture.png)
 
 ## Training
 
@@ -94,4 +94,4 @@ Even in short chats, Spark can confuse names, repeat facts, miss corrections and
 
 ## License and credits
 
-The weights are available under [Apache 2.0](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/blob/c70025be317cb6917c977443cf28b220f76204bd/LICENSE). We trained SparkV1 with RustingBrain by Vasyl Trefilov. See [dataset notices and credits](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/blob/c70025be317cb6917c977443cf28b220f76204bd/NOTICE.md).
+The weights are available under [Apache 2.0](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/blob/main/LICENSE). We trained SparkV1 with RustingBrain by Vasyl Trefilov. See [dataset notices and credits](https://huggingface.co/rusting-studio/SparkV1-10M-A7M/blob/2079a7210258f7deaac7f48acaf5a32cfd99037e/NOTICE.md).

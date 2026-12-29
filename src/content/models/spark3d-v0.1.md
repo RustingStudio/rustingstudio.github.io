@@ -1,6 +1,6 @@
 ---
-name: "Kaze-3D-v0.1"
-source: https://huggingface.co/rusting-studio/Kaze-3D-v0.1
+name: "Spark3D-v0.1"
+source: https://huggingface.co/rusting-studio/Spark3D-v0.1
 created: 2026-11-17T20:24:07.000Z
 license: apache-2.0
 pipeline_tag: image-to-3d
@@ -15,19 +15,19 @@ anywhere, in training or in use.
 - runs on the CPU too
 - Apache-2.0 weights, trained only on CC-BY and CC0 data
 
-![Eight held-out objects: input image, true shape, Kaze output](https://huggingface.co/rusting-studio/Kaze-3D-v0.1/resolve/cb6c5b1c61a31a6f77a421224c9806748e5c49b5/examples.png)
+![Eight held-out objects: input image, true shape, Spark3D output](https://huggingface.co/rusting-studio/Spark3D-v0.1/resolve/34bb639efe311e585bf3743bee6eaed8a20bb54b/examples.png)
 
-*Objects the model never saw: input image, true shape, Kaze's output. Chosen
+*Objects the model never saw: input image, true shape, Spark3D's output. Chosen
 to show the range: the top four rows are among its best results of 64, the
 next two are above average, the last two are a typical and a weak one.*
 
-> **This is a first, early release.** Kaze v0.1 gets the rough shape and size
+> **This is a first, early release.** Spark3D v0.1 gets the rough shape and size
 > of an object and misses detail and exact proportions. It makes geometry
 > only: no texture, no colour. See [What to expect](#what-to-expect).
 
 ## Release notes
 
-The original inference tool is no longer supported. See the [archived setup instructions](https://huggingface.co/rusting-studio/Kaze-3D-v0.1#quick-start) for this release.
+The original inference tool is no longer supported. See the [archived setup instructions](https://huggingface.co/rusting-studio/Spark3D-v0.1#quick-start) for this release.
 
 ## What to expect
 

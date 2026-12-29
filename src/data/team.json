@@ -1,9 +1,15 @@
 [
   {
     "name": "Vasyl Trefilov",
-    "status": "Owner",
+    "status": "Co-founder",
     "github": "Vasyl-Trefilov",
     "avatar": "/team/vasyl-trefilov.jpg",
     "quote": "今なら分かります。ここに…彼女の差し出した手の中に…魂がある。— ウルキオラ・シファー. I use arch btw"
+  },
+  {
+    "name": "Andrii Pavlov",
+    "status": "Co-founder",
+    "github": "andrew-pavlov-ua",
+    "avatar": "/team/andrii-pavlov.jpg"
   }
 ]

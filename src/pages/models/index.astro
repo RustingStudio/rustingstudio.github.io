@@ -8,10 +8,13 @@ import { modelsByDate, modelHref } from '../../lib/content';
 
 const models = await modelsByDate();
 const summaries: Record<string, string> = {
+  'Spark3D-v1': 'Turn a single image into a textured GLB. Explore the 3D samples and compare texture completion results.',
+  'SparkV1.2-500M': 'An English and German language model in pretraining. Follow training progress and reference benchmarks. Weights are not yet available.',
+  'FlareV1-4B': 'A bilingual assistant in development for chat, customer support and questions about documents in German and English.',
   'SparkV1.1-50M': 'An English chat model trained on one RTX 3060. Explore the training budget, results on 13 tasks and four GGUF downloads.',
   'SparkV1-10M-A7M': 'An experimental model for short English conversations. Run it on a CPU with RustingStrata.',
-  'Kaze-3D-v0.2': 'Generate an untextured mesh from one image. A DINOv2 encoder improves shape accuracy over v0.1.',
-  'Kaze-3D-v0.1': 'Our first image-to-3D release captures an object’s rough shape and size from a single view.',
+  'Spark3D-v0.2': 'Generate an untextured mesh from one image. A DINOv2 encoder improves shape accuracy over v0.1.',
+  'Spark3D-v0.1': 'Our first image-to-3D release captures an object’s rough shape and size from a single view.',
 };
 ---
 <Base title="Models" description="Explore RustingStudio model cards, example outputs, benchmarks and downloadable weights.">

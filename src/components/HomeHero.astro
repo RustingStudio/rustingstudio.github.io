@@ -27,13 +27,13 @@ const { active, still } = Astro.props;
   <div class="gr-container gr-hero-index" id="projects">
     {IDS.map((id) => <ProjectTile project={id} still={still} />)}
     <a class="gr-tile" data-theme="amethyst" href={u('/models/')}>
-      <svg class="kaze-waves" aria-hidden="true" viewBox="0 0 400 160" fill="none" stroke="currentColor">
+      <svg class="model-waves" aria-hidden="true" viewBox="0 0 400 160" fill="none" stroke="currentColor">
         {Array.from({ length: 22 }, (_, i) => (
           <path d={`M-10 ${88+i*2} C100 ${-80+i*9} 130 ${222-i*7} 240 ${80-i*2} S350 ${90+i*4} 420 ${18+i*5}`} />
         ))}
       </svg>
       <div class="gr-tile-top"><em>Models</em><span>Hugging Face</span></div>
-      <div class="gr-tile-name">Kaze</div>
+      <div class="gr-tile-name">Spark</div>
       <p class="gr-tile-desc">Explore our language and image-to-3D models, benchmarks and weights.</p>
       <Icon name="arrowUpRight" class="gr-tile-go" />
     </a>
